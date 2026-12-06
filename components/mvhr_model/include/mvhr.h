@@ -103,6 +103,9 @@ typedef struct {
     bool night_known;           /* night inhibition decodable from this config layout */
     bool night_enabled;
     uint16_t night_start_min, night_end_min;
+    bool bypass_limits_known;   /* the two below decodable from this config layout (read only, installer screen 31) */
+    int16_t bypass_upper_x10;   /* config bytes 26-27: auto bypass above this indoor temperature, 0.1 C */
+    int16_t bypass_lower_x10;   /* config bytes 28-29: ... and only while outdoor is above this, 0.1 C */
 } mvhr_state_t;
 
 typedef void (*mvhr_listener_t)(uint32_t changed, void *arg);
@@ -136,6 +139,12 @@ esp_err_t mvhr_set_humidity_setpoint(uint8_t pct);  /* 35..99 */
 #define MVHR_FAN_DUTY_MIN_X10   100
 #define MVHR_FAN_DUTY_MAX_X10   1000
 esp_err_t mvhr_set_fan_duties(const uint16_t pct_x10[6], uint8_t mask);
+/* Installer bypass thresholds (config bytes 26..29), tenths of a degree, 100..400 = 10.0..40.0 C (the original
+   panel's range), upper above lower. Same read, patch, write, read-back as the fan duties. Refused while the unit's
+   config layout is unknown. */
+#define MVHR_BYPASS_LIMIT_MIN_X10   100
+#define MVHR_BYPASS_LIMIT_MAX_X10   400
+esp_err_t mvhr_set_bypass_limits(int16_t upper_x10, int16_t lower_x10);
 esp_err_t mvhr_set_night_inhibition(bool enabled, uint16_t start_min, uint16_t end_min);
 esp_err_t mvhr_set_time(uint8_t hour, uint8_t minute);
 esp_err_t mvhr_set_date(uint8_t day, uint8_t month, uint16_t year);

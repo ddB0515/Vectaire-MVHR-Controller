@@ -31,16 +31,21 @@ static const char *TAG = "mvhr";
 #define PERIOD_FIRE         2000
 #define PERIOD_OFFLINE_LOG  30000   /* bus statistics while the unit doesn't answer */
 
+#define CFG_LEN         49
+#define CFG_FAN_AT      8       /* six u16: intake speeds 1..3, exhaust speeds 1..3 */
+#define CFG_BYPASS_AT   26      /* two int16, 0.1 C: bypass upper, bypass lower */
+#define CFG_PATCH_MAX   6       /* u16 fields one config patch may change */
+
 typedef struct {
     uint8_t cmd;
     uint8_t len;
-    uint8_t data[16];
+    uint8_t data[1 + 3 * CFG_PATCH_MAX];
     uint32_t refresh;       /* groups to re-read afterwards */
-    bool fan_patch;         /* data = mask + six big-endian PWM values: change the fan bytes of the config block */
+    /* config patch: data = count, then per field {byte offset, high, low}: change those u16 fields of the config
+       block and leave every other byte as the unit gave it */
+    bool cfg_patch;
+    const char *what;       /* for the log */
 } mvhr_cmd_t;
-
-#define CFG_LEN         49
-#define CFG_FAN_AT      8       /* six u16: intake speeds 1..3, exhaust speeds 1..3 */
 
 static mvhr_state_t s_state;
 static SemaphoreHandle_t s_lock;
@@ -148,8 +153,9 @@ static void log_status(void)
              s.bypass_locked ? " locked" : "", s.holiday, s.frost);
 }
 
-/* Fan duty change: fresh read of the config block, patch only the chosen fan bytes, write it back, read it again. */
-static void write_fan_config(const mvhr_cmd_t *c, uint32_t *changed)
+/* Installer setting change: fresh read of the config block, patch only the chosen u16 fields, write the whole block
+   back (as the original panel does), read it again to check. */
+static void write_config_patch(const mvhr_cmd_t *c, uint32_t *changed)
 {
     bool ok;
     *changed |= exchange(MVHR_CMD_CONFIG_READ, NULL, 0, &ok);
@@ -161,14 +167,14 @@ static void write_fan_config(const mvhr_cmd_t *c, uint32_t *changed)
     }
     xSemaphoreGive(s_lock);
     if (!valid) {
-        ESP_LOGW(TAG, "fan duty change dropped: could not read a %d-byte config block", CFG_LEN);
+        ESP_LOGW(TAG, "%s change dropped: could not read a %d-byte config block", c->what, CFG_LEN);
         return;
     }
-    uint8_t mask = c->data[0];
-    for (int i = 0; i < 6; i++) {
-        if (mask & (1u << i)) {
-            memcpy(&block[CFG_FAN_AT + 2 * i], &c->data[1 + 2 * i], 2);
-        }
+    const uint8_t n = c->data[0];
+    for (int i = 0; i < n; i++) {
+        const uint8_t *f = &c->data[1 + 3 * i];
+        block[f[0]] = f[1];
+        block[f[0] + 1] = f[2];
     }
     int acked = 0;
     for (int i = 0; i < WRITE_REPEATS; i++) {
@@ -178,20 +184,21 @@ static void write_fan_config(const mvhr_cmd_t *c, uint32_t *changed)
     *changed |= exchange(MVHR_CMD_CONFIG_READ, NULL, 0, &ok);
     xSemaphoreTake(s_lock, portMAX_DELAY);
     bool applied = ok && s_state.cfg_len >= CFG_LEN;
-    for (int i = 0; applied && i < 6; i++) {
-        if ((mask & (1u << i)) && memcmp(&s_state.cfg[CFG_FAN_AT + 2 * i], &block[CFG_FAN_AT + 2 * i], 2)) {
+    for (int i = 0; applied && i < n; i++) {
+        const uint8_t at = c->data[1 + 3 * i];
+        if (memcmp(&s_state.cfg[at], &block[at], 2)) {
             applied = false;
         }
     }
     xSemaphoreGive(s_lock);
-    ESP_LOGI(TAG, "fan duties (mask %02x): %d/%d acknowledged, unit %s", mask, acked, WRITE_REPEATS,
+    ESP_LOGI(TAG, "%s: %d/%d acknowledged, unit %s", c->what, acked, WRITE_REPEATS,
              applied ? "now reports the new values" : "does NOT report the new values");
 }
 
 static void run_command(const mvhr_cmd_t *c, uint32_t *changed)
 {
-    if (c->fan_patch) {
-        write_fan_config(c, changed);
+    if (c->cfg_patch) {
+        write_config_patch(c, changed);
         return;
     }
     int acked = 0;
@@ -351,6 +358,17 @@ static esp_err_t queue_cmd(uint8_t cmd, const uint8_t *data, uint8_t len, uint32
     return ESP_OK;
 }
 
+static esp_err_t queue_patch(const mvhr_cmd_t *c)
+{
+    if (xQueueSend(s_cmds, c, 0) != pdTRUE) {
+        return ESP_ERR_NO_MEM;
+    }
+    if (s_task) {
+        xTaskNotifyGive(s_task);
+    }
+    return ESP_OK;
+}
+
 esp_err_t mvhr_set_fan_speed(uint8_t speed)
 {
     ESP_RETURN_ON_FALSE(speed >= 1 && speed <= 3, ESP_ERR_INVALID_ARG, TAG, "speed 1..3");
@@ -398,24 +416,40 @@ esp_err_t mvhr_set_humidity_setpoint(uint8_t pct)
 esp_err_t mvhr_set_fan_duties(const uint16_t pct_x10[6], uint8_t mask)
 {
     ESP_RETURN_ON_FALSE(mask && !(mask & ~0x3F), ESP_ERR_INVALID_ARG, TAG, "mask");
-    mvhr_cmd_t c = {.cmd = MVHR_CMD_CONFIG_WRITE, .len = 13, .fan_patch = true};
-    c.data[0] = mask;
+    mvhr_cmd_t c = {.cmd = MVHR_CMD_CONFIG_WRITE, .cfg_patch = true, .what = "fan duties"};
     for (int i = 0; i < 6; i++) {
         if (mask & (1u << i)) {
             ESP_RETURN_ON_FALSE(pct_x10[i] >= MVHR_FAN_DUTY_MIN_X10 && pct_x10[i] <= MVHR_FAN_DUTY_MAX_X10,
                                 ESP_ERR_INVALID_ARG, TAG, "fan duty 10.0..100.0 %%");
             uint16_t raw = (uint16_t)(((uint32_t)pct_x10[i] * 4096U + 500U) / 1000U);   /* % x 4096 / 1000 */
-            c.data[1 + 2 * i] = raw >> 8;
-            c.data[2 + 2 * i] = raw & 0xFF;
+            uint8_t *f = &c.data[1 + 3 * c.data[0]++];
+            f[0] = (uint8_t)(CFG_FAN_AT + 2 * i);
+            f[1] = raw >> 8;
+            f[2] = raw & 0xFF;
         }
     }
-    if (xQueueSend(s_cmds, &c, 0) != pdTRUE) {
-        return ESP_ERR_NO_MEM;
+    return queue_patch(&c);
+}
+
+esp_err_t mvhr_set_bypass_limits(int16_t upper_x10, int16_t lower_x10)
+{
+    ESP_RETURN_ON_FALSE(upper_x10 >= MVHR_BYPASS_LIMIT_MIN_X10 && upper_x10 <= MVHR_BYPASS_LIMIT_MAX_X10 &&
+                        lower_x10 >= MVHR_BYPASS_LIMIT_MIN_X10 && lower_x10 <= MVHR_BYPASS_LIMIT_MAX_X10,
+                        ESP_ERR_INVALID_ARG, TAG, "bypass limits 10.0..40.0 C");
+    ESP_RETURN_ON_FALSE(upper_x10 > lower_x10, ESP_ERR_INVALID_ARG, TAG, "bypass upper must be above lower");
+    mvhr_state_t st;
+    mvhr_get_state(&st);
+    /* only the layout whose bytes 26..29 we know (also checked again on the fresh block before writing) */
+    ESP_RETURN_ON_FALSE(st.bypass_limits_known, ESP_ERR_INVALID_STATE, TAG, "unit config layout unknown");
+    mvhr_cmd_t c = {.cmd = MVHR_CMD_CONFIG_WRITE, .cfg_patch = true, .what = "bypass limits"};
+    const int16_t v[2] = {upper_x10, lower_x10};
+    for (int i = 0; i < 2; i++) {
+        uint8_t *f = &c.data[1 + 3 * c.data[0]++];
+        f[0] = (uint8_t)(CFG_BYPASS_AT + 2 * i);
+        f[1] = (uint8_t)((uint16_t)v[i] >> 8);
+        f[2] = (uint8_t)((uint16_t)v[i] & 0xFF);
     }
-    if (s_task) {
-        xTaskNotifyGive(s_task);
-    }
-    return ESP_OK;
+    return queue_patch(&c);
 }
 
 esp_err_t mvhr_set_night_inhibition(bool enabled, uint16_t start_min, uint16_t end_min)

@@ -123,6 +123,19 @@ int main(void)
     CHECK(((st.cfg[8] << 8) | st.cfg[9]) == 30 * 4096 / 100);       /* the others are untouched */
     CHECK(st.night_enabled && st.night_start_min == 23 * 60);
 
+    /* bypass limits: the same block write with only bytes 26..29 changed (24.0 / 16.0 -> 25.0 / 16.5 C) */
+    CHECK(st.bypass_limits_known && st.bypass_upper_x10 == 240 && st.bypass_lower_x10 == 160);
+    memcpy(cfg, st.cfg, sizeof(cfg));
+    cfg[26] = 250 >> 8;
+    cfg[27] = 250 & 0xFF;
+    cfg[28] = 165 >> 8;
+    cfg[29] = 165 & 0xFF;
+    CHECK(xfer(MVHR_CMD_CONFIG_WRITE, cfg, sizeof(cfg), 0) == 0);
+    CHECK(xfer(MVHR_CMD_CONFIG_READ, NULL, 0, 0) == 49);
+    CHECK(st.bypass_upper_x10 == 250 && st.bypass_lower_x10 == 165);
+    CHECK(((st.cfg[10] << 8) | st.cfg[11]) == 550 * 4096 / 1000);   /* the fan change is still there */
+    CHECK(st.night_enabled && st.night_start_min == 23 * 60);
+
     /* never answered */
     uint8_t blob[67] = {0x43};
     CHECK(xfer(0x13, NULL, 0, 0) == -1);

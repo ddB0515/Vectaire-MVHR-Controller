@@ -105,6 +105,7 @@ ul.nets li.sel{background:var(--bg)}
   <div class="state"><span>Boost</span><b id="boost">-</b></div>
   <label>Mode <span id="bypassnow"></span></label>
   <div class="seg" id="bypass"><button data-v="auto">Auto</button><button data-v="heat">Heat recovery</button><button data-v="bypass">Bypass</button></div>
+  <p class="meta hidden" id="bypasslim" style="margin:6px 0 0"></p>
   <label>Holiday mode <span class="meta">(reduces the fan by 50%)</span></label>
   <div class="seg" id="holiday"><button data-v="false">Off</button><button data-v="true">On</button></div>
 </div>
@@ -137,6 +138,16 @@ ul.nets li.sel{background:var(--bg)}
   <div class="kv" style="margin-top:10px"><span>Frost stall speed</span><span id="fsstall">-</span></div>
   <div class="kv"><span>Holiday reduction</span><span id="fshol">-</span></div>
   <p class="meta err">Installer settings, in % of full fan speed (10–100). Changing them alters how much air each speed moves, and it will affect the air balance flow. Be careful when setting these, as they were set when the unit was commissioned.</p>
+</div>
+
+<div class="card hidden" id="bylimcard">
+  <h2>Bypass limits</h2>
+  <div class="row">
+    <div><label for="byup">Upper (indoor, °C)</label><input id="byup" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="bylo">Lower (outdoor, °C)</label><input id="bylo" type="text" inputmode="decimal" autocomplete="off"></div>
+  </div>
+  <button data-save="bylim">Save bypass limits</button>
+  <p class="meta">Installer settings the unit uses in Auto: it switches to bypass only when indoor is warmer than the upper limit and outdoor is warmer than the lower limit. Raise the lower limit to keep heat recovery on mild winter days. 10.0–40.0 °C, upper above lower. The unit keeps them, and the original panel's installer screen shows the same values.</p>
 </div>
 
 <div class="card">
@@ -233,7 +244,7 @@ function fillP(id,val){const e=$(id);if(val==null||dirty[id]||document.activeEle
 function locked(){return !pw;}
 function applyLock(){
   const on=!locked()&&S&&S.online;
-  document.querySelectorAll('.seg button,[data-save],#resetfilter,#setclock,#outoff,#zone,#ntpnow,#rhset,#bdelay,#overrun,#nstart,#nend,.fs input').forEach(e=>e.disabled=!on);
+  document.querySelectorAll('.seg button,[data-save],#resetfilter,#setclock,#outoff,#zone,#ntpnow,#rhset,#bdelay,#overrun,#nstart,#nend,.fs input,#byup,#bylo').forEach(e=>e.disabled=!on);
   $('wifiopen').disabled=locked();if(locked())$('wifibox').classList.add('hidden');
   $('pwopen').disabled=locked();if(locked())$('pwbox').classList.add('hidden');
   $('lockform').classList.toggle('hidden',!locked());
@@ -260,6 +271,10 @@ function render(s){
   $('rhnote').textContent=s.rh!=null&&(s.rh<35||s.rh>99)?`reads ${Math.round(s.rh)} %, shown only within 35–99 %`:'';
   const bo=$('boost');bo.textContent=s.boost||'-';bo.className=s.boost&&s.boost!=='Off'?'on':'';
   setSeg('fan',s.fan);setSeg('bypass',s.bypass);setSeg('holiday',s.holiday);
+  {const L=s.bypass_limits,e=$('bypasslim');e.classList.toggle('hidden',!L);
+   if(L)e.textContent='Auto bypass when indoor is above '+L.upper.toFixed(1)+' °C and outdoor is above '+L.lower.toFixed(1)+' °C (installer settings, see Bypass limits).';
+   $('bylimcard').classList.toggle('hidden',!L);
+   if(L){fill('byup',L.upper.toFixed(1));fill('bylo',L.lower.toFixed(1));}}
   $('bypassnow').textContent=s.bypass==='auto'&&s.airflow?(s.airflow==='Intake motor off'?'(now intake motor off)':'(now in '+s.airflow.toLowerCase()+' mode)'):'';
   fill('outoff',s.out_offset);fill('rhset',s.rh_set);fill('bdelay',s.boost_delay);fill('overrun',s.overrun_min);
   $('fanscard').classList.toggle('hidden',!s.fans);
@@ -318,7 +333,7 @@ for(const b of $('fan').children)b.onclick=()=>send({fan:+b.dataset.v},'Fan spee
 for(const b of $('bypass').children)b.onclick=()=>send({bypass:b.dataset.v},'Bypass');
 for(const b of $('holiday').children)b.onclick=()=>send({holiday:b.dataset.v==='true'},'Holiday mode');
 for(const b of $('night').children)b.onclick=()=>send({night:{on:b.dataset.v==='true'}},'Night mode');
-for(const id of ['outoff','rhset','bdelay','overrun','nstart','nend'])$(id).oninput=()=>dirty[id]=true;
+for(const id of ['outoff','rhset','bdelay','overrun','nstart','nend','byup','bylo'])$(id).oninput=()=>dirty[id]=true;
 const FANIDS=['fi1','fi2','fi3','fo1','fo2','fo3'];
 const numOf=e=>parseFloat(String(e.value).replace(',','.'));
 for(const id of FANIDS){const e=$(id);
@@ -341,6 +356,15 @@ document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
     const f=a=>a.map(x=>x.toFixed(1)).join(' / ');
     if(!confirm('Change fan speed balance\n\nYou are changing the fan speed balance. This changes the unit\'s installer settings, and the unit\'s air flow will change.\n\nWrite down the original settings first so you can put them back:\nIntake '+f(S.fans.in)+' %\nExhaust '+f(S.fans.out)+' %\n(speeds 1 / 2 / 3)\n\n'+ch.join('\n')+'\n\nApply?'))return;
     body={fans:{in:v.slice(0,3).map((x,i)=>Math.abs(x-was[i])>=0.05?x:null),out:v.slice(3).map((x,i)=>Math.abs(x-was[i+3])>=0.05?x:null)}};what='Fan speeds';ids=FANIDS;
+  }
+  else if(k==='bylim'){
+    const up=numOf($('byup')),lo=numOf($('bylo')),L=S.bypass_limits;
+    if(!(up>=10&&up<=40&&lo>=10&&lo<=40)){toast('Bypass limits must be between 10.0 and 40.0 °C');return;}
+    if(!(up>lo)){toast('The upper limit must be above the lower limit');return;}
+    const r1=x=>Math.round(x*10)/10;
+    if(r1(up)===r1(L.upper)&&r1(lo)===r1(L.lower)&&!confirm('Nothing changed. Write the same values to the unit anyway (a safe test of the write)?'))return;
+    if(!confirm('Change bypass limits\n\nThis changes the unit\'s installer settings.\n\nWrite down the original settings first so you can put them back:\nUpper '+L.upper.toFixed(1)+' °C\nLower '+L.lower.toFixed(1)+' °C\n\nNew: upper '+r1(up).toFixed(1)+' °C, lower '+r1(lo).toFixed(1)+' °C\n\nApply?'))return;
+    body={bypass_limits:{upper:r1(up),lower:r1(lo)}};what='Bypass limits';ids=['byup','bylo'];
   }
   else{body={night:{start:toMin($('nstart').value),end:toMin($('nend').value)}};what='Night times';ids=['nstart','nend'];}
   if(await send(body,what))ids.forEach(i=>delete dirty[i]);

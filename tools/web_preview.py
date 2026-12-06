@@ -42,6 +42,7 @@ DEFAULT = {
     'ntp': {'on': False, 'tz': 0.0, 'rule': 4, 'text': 'Network time is off.'},
     'fans': {'in': [30.0, 50.0, 80.0], 'out': [28.5, 48.0, 78.0], 'stall': 20.0, 'holiday': 50.0},
     'night': {'on': True, 'start': 1320, 'end': 360},
+    'bypass_limits': {'upper': 24.0, 'lower': 12.0},
     'filter': 1, 'hours': 4321, 'outages': 2,
     'device': {'name': 'Vectaire MVHR', 'id': 'a1b2c3', 'fw': '0.0-preview', 'hw': 'esp32c5 (display)',
                'ssid': 'HomeWiFi', 'wifi_trial': False, 'wifi_change': '', 'ip': '192.168.1.50', 'rssi': -58,
@@ -114,6 +115,15 @@ def apply_set(body):
             for i, v in enumerate(vals[:3]):
                 if isinstance(v, (int, float)) and 10 <= v <= 100:
                     state['fans'][side][i] = round(float(v), 1)
+        n += 1
+    if isinstance(body.get('bypass_limits'), dict):
+        lim = dict(state['bypass_limits'])
+        for k in ('upper', 'lower'):
+            v = body['bypass_limits'].get(k)
+            if isinstance(v, (int, float)) and 10 <= v <= 40:
+                lim[k] = round(float(v), 1)
+        if lim['upper'] > lim['lower']:
+            state['bypass_limits'] = lim
         n += 1
     if body.get('reset_filter'):
         state['filter'] = 0

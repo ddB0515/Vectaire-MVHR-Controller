@@ -36,12 +36,13 @@ without a screen, and you can also use it from a phone or a computer:
 7. [Home Assistant](#home-assistant)
 8. [Network time](#network-time)
 9. [Fan speed settings](#fan-speed-settings)
-10. [Not built yet](#not-built-yet)
-11. [Device password](#device-password)
-12. [Button and status LED](#button-and-status-led)
-13. [Troubleshooting](#troubleshooting)
-14. [Project layout](#project-layout)
-15. [Building, flashing and updating: `idf.sh` and `ota.sh`](#building-flashing-and-updating-idfsh-and-otash)
+10. [Bypass limits](#bypass-limits)
+11. [Not built yet](#not-built-yet)
+12. [Device password](#device-password)
+13. [Button and status LED](#button-and-status-led)
+14. [Troubleshooting](#troubleshooting)
+15. [Project layout](#project-layout)
+16. [Building, flashing and updating: `idf.sh` and `ota.sh`](#building-flashing-and-updating-idfsh-and-otash)
 
 ---
 
@@ -200,7 +201,7 @@ doesn't resolve `.local` names.
 
 **Home screen** shows:
 - a house with the **airflow mode** under the roof (heat recovery in orange, bypass in blue, intake motor off in
-  green, each with its icon) and the **inside temperature and humidity** along the bottom ("Low" below 35 %, "High"
+  green, each with its icon) and the **indoor temperature and humidity** along the bottom ("Low" below 35 %, "High"
   above 99 %, as on the original panel),
 - the **intake and exhaust fan** percentages above the roof (intake left, exhaust right),
 - the **outdoor temperature** on the right, with the current function below it when there is one (holiday, night
@@ -218,7 +219,7 @@ doesn't resolve `.local` names.
 | Night | Night mode (no boost during quiet hours): on/off, start and end time |
 | Humidity | Humidity setpoint for automatic boost |
 | Timers | Boost delay and overrun |
-| Bypass | Summer bypass: auto, or forced on/off |
+| Bypass | Summer bypass: auto, or forced on/off. Under the options: the unit's [bypass limits](#bypass-limits) |
 | Clock | Sets the unit's time and date by hand; **Network time** (see [Network time](#network-time)) |
 | Filter | Filter saturation, hours of service, power outages; reset the filter counter after a filter change |
 | Device | Wi-Fi, Home Assistant, dark theme, **dim after**, **dim level** (1, 5, 10, 25 or 50 %), **screen off after**, [**fan speeds**](#fan-speed-settings), **outdoor temp offset** (−10.0 to +10.0 °C in 0.1 steps), firmware version (tap it to see the device password) |
@@ -241,10 +242,11 @@ to the home screen.
 
 | Section | What's there |
 |---|---|
-| **Overview** | The same picture as the controller's home screen: airflow mode (with icon and colour), inside temperature and humidity, intake and exhaust fan %, outdoor temperature, and the current function |
-| **Ventilation** | Fan speed, boost state (off / delay / on / overrun), bypass (with what it does now), holiday mode on/off |
+| **Overview** | The same picture as the controller's home screen: airflow mode (with icon and colour), indoor temperature and humidity, intake and exhaust fan %, outdoor temperature, and the current function |
+| **Ventilation** | Fan speed, boost state (off / delay / on / overrun), bypass (with what it does now, and the unit's auto-bypass temperature limits once its settings have been read), holiday mode on/off |
 | **Settings** | Humidity setpoint, boost delay, overrun, night mode, outdoor temperature offset |
 | **Fan speed settings** | The installer fan percentages per speed. Shown only once the unit's settings have been read; editable when unlocked, see [Fan speed settings](#fan-speed-settings) |
+| **Bypass limits** | The unit's indoor and outdoor limits for auto bypass. Shown only once the unit's settings have been read; editable when unlocked, see [Bypass limits](#bypass-limits) |
 | **Maintenance** | Filter saturation, reset filter counter, hours of service, the unit's clock (**Set unit clock to this device's time**, and [network time](#network-time)) |
 | **Device** | Firmware, unit firmware, Wi-Fi, Home Assistant status, uptime; **Change Wi-Fi network** (scan, pick, password). The new network is tried first and kept only if it connects within 45 s, otherwise the controller goes back to the old one; **Change device password** (see [Device password](#device-password)) |
 | **Changes** (at the bottom) | Unlock with the [device password](#device-password) to make changes; the password stays only in that browser tab |
@@ -273,8 +275,8 @@ You need an MQTT broker (for example the Mosquitto add-on) and the MQTT integrat
 
 | Type | Entities |
 |---|---|
-| Sensors | Inside/outside temperature, indoor humidity, intake/exhaust fan (%), mode (heat recovery / bypass / intake motor off), boost (off / delay / on / overrun), filter saturation, function, alarm, hours of service, power outages, Wi-Fi signal |
-| Controls | Fan speed (1/2/3), bypass, holiday mode, night mode, humidity setpoint, boost delay, overrun |
+| Sensors | Indoor/outdoor temperature, indoor humidity, intake/exhaust fan (%), mode (heat recovery / bypass / intake motor off), boost (off / delay / on / overrun), filter saturation, function, alarm, hours of service, power outages, Wi-Fi signal |
+| Controls | Fan speed (1/2/3), bypass, holiday mode, night mode, humidity setpoint, boost delay, overrun, bypass upper/lower limit (see [Bypass limits](#bypass-limits)) |
 | Binary sensors | Problem, fire alarm, frost protection |
 | Button | Reset filter counter |
 
@@ -352,15 +354,57 @@ the unit gave them.
 > Note the original values before changing anything, and change one value at a time while you check the unit.
 > Changing the fan speeds has not yet been confirmed on every unit, so try it on one value first.
 
+## Bypass limits
+
+With the bypass set to **Auto**, the unit itself decides between heat recovery and bypass. The controller only
+reports the choice. The unit uses two installer settings for this:
+
+| Setting | Meaning | Example |
+|---|---|---|
+| **Upper limit** | Bypass only when **indoor** is warmer than this | 24.0 °C |
+| **Lower limit** | ... and only when **outdoor** is warmer than this | 16.0 °C |
+
+So the unit bypasses only when the house is too warm *and* the outdoor air is warm enough to be worth letting in
+without heat recovery.
+
+**Why this matters.** A unit commissioned with a low lower limit (one unit came with 12.0 °C) goes into bypass on mild
+winter days: a heated house reaches 24 °C indoors by late morning, outdoor is 12–13 °C, so both conditions hold and the
+unit throws the heat away. In December that shows up in Home Assistant as hours of "Bypass" in the mode history.
+Raising the lower limit to 16.0 °C keeps heat recovery on such days, and the unit still bypasses in summer. Tested on a
+real unit (main-unit firmware 1.3): the unit reported the new value at once and left bypass within seconds (indoor
+24.5 °C, outdoor 12.4 °C), with no restart. The other way to stop winter bypass is to set the bypass to
+**Heat recovery** by hand, but then you have to remember to set it back to Auto in spring.
+
+**Where to see and change them** (once the unit's settings have been read):
+
+| Where | What |
+|---|---|
+| **Screen** | Menu › Bypass shows both limits under the options (read only) |
+| **Web page** | Ventilation card shows them under Mode. The **Bypass limits** card changes them when unlocked; it shows the original values to write down first |
+| **Home Assistant** | Two config number entities, *Bypass upper limit (indoor)* and *Bypass lower limit (outdoor)*, 0.5 °C steps |
+
+10.0–40.0 °C (the original panel's range), upper above lower. The firmware refuses anything else, and only writes when
+the unit's settings block has the known layout (49 bytes, main-unit firmware 1.3).
+
+**How a change reaches the unit:** the same read, patch, write and read-back as the [fan speeds](#fan-speed-settings).
+The controller reads the 49-byte installer block, changes only bytes 26–29, writes the whole block back (command
+`0x10`, as the original panel does when you save on its installer screen) and reads it again. The log says "bypass
+limits: ... now reports the new values" or "does NOT report the new values". Saving unchanged values on the web page is
+a harmless test of the write. Each change rewrites the unit's stored settings, so don't change the limits from an
+automation that runs often. Setting the same value from Home Assistant writes nothing.
+
+The limits are compared with the unit's own outdoor reading, without the
+[outdoor temperature offset](#web-page) the controller adds for display.
+
 ## Not built yet
 
 - **Daylight saving without a network:** the controller does not change the clock by itself on the changeover dates.
   Network time (or setting it by hand) does that.
 - **Southern-hemisphere summer time:** the time zone list has no Sydney, Auckland and similar regions, because only the
   European and North American summer time rules are built in.
-- **More installer settings:** only the six intake and exhaust fan percentages can be changed. Frost stall speed and
-  holiday reduction are shown but read-only, and the other installer settings (frost and bypass thresholds, heater
-  threshold, handing) are not shown.
+- **More installer settings:** only the six intake and exhaust fan percentages and the two bypass limits can be
+  changed. Frost stall speed and holiday reduction are shown but read-only, and the other installer settings (frost
+  thresholds, heater threshold, handing) are not shown.
 - **Fan speed write:** changing the fan speeds has not been confirmed on every unit.
 
 ## Device password
