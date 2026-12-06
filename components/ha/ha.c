@@ -35,7 +35,7 @@ typedef struct {
     const char *icon;
     const char *category;       /* NULL, "config" or "diagnostic" */
     state_class_t state_class;
-    int min, max, step;         /* number */
+    float min, max, step;       /* number */
     const char *options;        /* select, '|' separated */
 } entity_t;
 
@@ -74,6 +74,13 @@ static const entity_t s_entities[] = {
     {.kind = E_BINARY, .obj = "problem", .name = "Problem", .device_class = "problem"},
     {.kind = E_BINARY, .obj = "fire", .name = "Fire alarm", .device_class = "safety"},
     {.kind = E_BINARY, .obj = "frost", .name = "Frost protection", .device_class = "cold"},
+    /* installer settings: auto bypass when indoor is above the upper and outdoor above the lower limit.
+       Each change rewrites the unit's stored config block, so not for automations that change them often. */
+    {.kind = E_NUMBER, .obj = "bypass_upper", .name = "Bypass upper limit (indoor)", .device_class = "temperature",
+     .unit = DEG_C, .icon = "mdi:thermometer-chevron-up", .category = "config", .min = 10, .max = 40, .step = 0.5f},
+    {.kind = E_NUMBER, .obj = "bypass_lower", .name = "Bypass lower limit (outdoor)", .device_class = "temperature",
+     .unit = DEG_C, .icon = "mdi:thermometer-chevron-down", .category = "config", .min = 10, .max = 40,
+     .step = 0.5f},
     {.kind = E_SENSOR, .obj = "hours", .name = "Hours of service", .unit = "h", .icon = "mdi:clock-outline",
      .category = "diagnostic", .state_class = SC_TOTAL_INCREASING},
     {.kind = E_SENSOR, .obj = "outages", .name = "Power outages", .icon = "mdi:power-plug-off",
@@ -188,7 +195,8 @@ static void publish_discovery(void)
         publish_json(topic, o, 1, true);
     }
     /* entities of older firmware: an empty retained config removes them from Home Assistant */
-    static const char *const removed[] = {"sensor/%s/rh_in", "sensor/%s/rh_out"};
+    static const char *const removed[] = {"sensor/%s/rh_in", "sensor/%s/rh_out", "sensor/%s/bypass_upper",
+                                          "sensor/%s/bypass_lower"};
     for (size_t i = 0; i < sizeof(removed) / sizeof(removed[0]); i++) {
         char topic[96], part[64];
         snprintf(part, sizeof(part), removed[i], id);
@@ -233,6 +241,13 @@ static void publish_state(void)
         cJSON_AddStringToObject(o, "night", on_off(st.night_enabled));
     } else {
         cJSON_AddNullToObject(o, "night");
+    }
+    if (st.bypass_limits_known) {
+        cJSON_AddNumberToObject(o, "bypass_upper", st.bypass_upper_x10 / 10.0);
+        cJSON_AddNumberToObject(o, "bypass_lower", st.bypass_lower_x10 / 10.0);
+    } else {
+        cJSON_AddNullToObject(o, "bypass_upper");
+        cJSON_AddNullToObject(o, "bypass_lower");
     }
     if (st.valid & MVHR_G_SETTINGS) {
         cJSON_AddNumberToObject(o, "rh_set", st.humidity_setpoint);
@@ -281,6 +296,21 @@ static void handle_command(const char *obj, const char *val)
         err = mvhr_set_boost_delay((uint16_t)atoi(val));
     } else if (!strcmp(obj, "overrun")) {
         err = mvhr_set_overrun((uint16_t)(atoi(val) * 60));
+    } else if (!strcmp(obj, "bypass_upper") || !strcmp(obj, "bypass_lower")) {
+        /* one limit from HA, the other as the unit has it now; range and order are checked by the model */
+        double x = atof(val) * 10.0;
+        int v = (int)(x < 0 ? x - 0.5 : x + 0.5);
+        bool upper = !strcmp(obj, "bypass_upper");
+        if (!st.bypass_limits_known) {
+            err = ESP_ERR_INVALID_STATE;
+        } else if (v < MVHR_BYPASS_LIMIT_MIN_X10 || v > MVHR_BYPASS_LIMIT_MAX_X10) {
+            err = ESP_ERR_INVALID_ARG;
+        } else if ((upper ? st.bypass_upper_x10 : st.bypass_lower_x10) == v) {
+            err = ESP_OK;   /* unchanged: don't rewrite the unit's config for nothing */
+        } else {
+            err = mvhr_set_bypass_limits(upper ? (int16_t)v : st.bypass_upper_x10,
+                                         upper ? st.bypass_lower_x10 : (int16_t)v);
+        }
     } else if (!strcmp(obj, "reset_filter") && !strcmp(val, "PRESS")) {
         err = mvhr_reset_filter();
     }
@@ -356,6 +386,7 @@ typedef struct {
     uint16_t alarms, boost_delay_s, overrun_s, night_start_min, night_end_min;
     uint8_t online, fan_speed, status, bypass_auto_state, holiday, frost, night_enabled, humidity_setpoint, filter_pct;
     int8_t bypass_override;
+    int16_t bypass_upper_x10, bypass_lower_x10;
 } discrete_t;
 
 static discrete_t discrete(const mvhr_state_t *st)
@@ -377,6 +408,8 @@ static discrete_t discrete(const mvhr_state_t *st)
     d.humidity_setpoint = st->humidity_setpoint;
     d.filter_pct = st->filter_pct;
     d.bypass_override = st->bypass_override;
+    d.bypass_upper_x10 = st->bypass_limits_known ? st->bypass_upper_x10 : 0;
+    d.bypass_lower_x10 = st->bypass_limits_known ? st->bypass_lower_x10 : 0;
     return d;
 }
 

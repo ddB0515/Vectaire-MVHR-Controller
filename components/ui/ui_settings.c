@@ -197,11 +197,30 @@ void ui_show_menu(void)
 
 /* ---------------------------------------------------------------- bypass */
 
+static lv_obj_t *s_bypass_limits;
+
+/* "24.0" / "-3.5" into buf */
+static const char *fmt_x10(char *buf, size_t n, int16_t x10)
+{
+    int a = abs(x10);
+    snprintf(buf, n, "%s%d.%d", x10 < 0 ? "-" : "", a / 10, a % 10);
+    return buf;
+}
+
 static void bypass_refresh(const mvhr_state_t *st)
 {
     static const char *now[] = {"Now: heat recovery", "Now: bypass", "Now: intake motor off"};
     lv_label_set_text(s_opt_sub[0], unit_ok(st) && st->bypass_auto_state <= 2 ? now[st->bypass_auto_state]
                                                                                 : "Unit decides by temperature");
+    /* the unit's own thresholds (installer settings, read only): what "Automatic" does */
+    bool known = st->online && st->bypass_limits_known;
+    lv_obj_set_flag(s_bypass_limits, LV_OBJ_FLAG_HIDDEN, !known);
+    if (known) {
+        char up[8], lo[8];
+        lv_label_set_text_fmt(s_bypass_limits, "Auto bypass: indoor > %s C, outdoor > %s C",
+                              fmt_x10(up, sizeof(up), st->bypass_upper_x10),
+                              fmt_x10(lo, sizeof(lo), st->bypass_lower_x10));
+    }
     int actual = st->bypass_override == MVHR_BYPASS_AUTO ? 0 : st->bypass_override == 0 ? 1
                  : st->bypass_override == 1 ? 2 : -1;
     options_select(actual, unit_ok(st));
@@ -222,12 +241,18 @@ void ui_show_bypass(void)
 {
     const option_t opts[] = {
         {&ic_exchange_24, COL_ACCENT, "Automatic", ""},
-        {&ic_flame_24, COL_HOT, "Heat recovery", "Keep the heat inside (winter)"},
+        {&ic_flame_24, COL_HOT, "Heat recovery", "Keep the heat indoors (winter)"},
         {&ic_wind_24, COL_ACCENT, "Bypass", "Fresh air, no heat exchange"},
     };
     lv_obj_t *scr = ui_screen();
     ui_title_bar(scr, "Bypass", ui_show_menu);
     options_create(scr, opts, 3, bypass_pick);
+    /* below the three rows (they end at TITLE_H + 8 + 2 * 56 + 50) */
+    s_bypass_limits = ui_label(scr, &lv_font_montserrat_12, COL_TEXT2, "");
+    lv_obj_set_width(s_bypass_limits, SCR_W - 16);
+    lv_obj_set_style_text_align(s_bypass_limits, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(s_bypass_limits, 8, TITLE_H + 8 + 2 * 56 + 50 + 9);
+    lv_obj_add_flag(s_bypass_limits, LV_OBJ_FLAG_HIDDEN);
     ui_load(scr, SCR_SUB, bypass_refresh);
 }
 
@@ -272,7 +297,7 @@ void ui_show_humidity(void)
     mvhr_state_t st;
     mvhr_get_state(&st);
     int v = (st.valid & MVHR_G_SETTINGS) && st.humidity_setpoint >= 35 ? st.humidity_setpoint : 65;
-    ui_edit_value("Humidity", "Boost when inside humidity is above", v, 35, 99, 1, "%d %%", set_humidity,
+    ui_edit_value("Humidity", "Boost when indoor humidity is above", v, 35, 99, 1, "%d %%", set_humidity,
                   ui_show_menu);
 }
 

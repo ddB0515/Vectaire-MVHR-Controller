@@ -122,6 +122,12 @@ static esp_err_t state_get(httpd_req_t *req)
             cJSON_AddNumberToObject(n, "start", st.night_start_min);
             cJSON_AddNumberToObject(n, "end", st.night_end_min);
         }
+        if (st.bypass_limits_known) {
+            /* installer bypass thresholds, read only: auto bypass when inside > upper and outside > lower */
+            cJSON *b = cJSON_AddObjectToObject(o, "bypass_limits");
+            cJSON_AddNumberToObject(b, "upper", st.bypass_upper_x10 / 10.0);
+            cJSON_AddNumberToObject(b, "lower", st.bypass_lower_x10 / 10.0);
+        }
         if (st.cfg_len >= 49 && st.cfg[0] == 0x31) {
             /* installer fan settings, read only: PWM 0..4095 -> % with one decimal (see ui_settings.c) */
 #define CFG16(at) ((unsigned)((st.cfg[at] << 8) | st.cfg[(at) + 1]))
@@ -221,7 +227,7 @@ static bool get_int(const cJSON *root, const char *key, int *out)
 
 /* Body: one or more of {"fan":2, "bypass":"auto|heat|bypass", "holiday":true, "rh_set":60, "boost_delay":60,
    "overrun_min":20, "night":{"on":true,"start":1320,"end":360}, "reset_filter":true,
-   "clock":{"h":12,"mi":30,"d":29,"mo":10,"y":2026}, "out_offset":-0.8, "ntp":{"on":true,"zone":12}, "ntp_check":true, "fans":{"in":[30,50,80],"out":[30,50,80]}} */
+   "clock":{"h":12,"mi":30,"d":29,"mo":10,"y":2026}, "out_offset":-0.8, "ntp":{"on":true,"zone":12}, "ntp_check":true, "fans":{"in":[30,50,80],"out":[30,50,80]}, "bypass_limits":{"upper":24.0,"lower":16.0}} */
 static esp_err_t set_post(httpd_req_t *req)
 {
     if (!net_password_ok(req)) {
@@ -350,6 +356,28 @@ static esp_err_t set_post(httpd_req_t *req)
             }
         }
         err |= (bad || !mask || !st.cfg_len) ? ESP_ERR_INVALID_ARG : mvhr_set_fan_duties(duty, mask);
+        n++;
+    }
+    if (cJSON_IsObject(j = cJSON_GetObjectItemCaseSensitive(root, "bypass_limits"))) {
+        /* {"upper":24.0,"lower":16.0} in C, one decimal; a missing one keeps the unit's current value */
+        const cJSON *u = cJSON_GetObjectItemCaseSensitive(j, "upper"), *l = cJSON_GetObjectItemCaseSensitive(j, "lower");
+        if (!st.bypass_limits_known || (!cJSON_IsNumber(u) && !cJSON_IsNumber(l))) {
+            err |= ESP_ERR_INVALID_ARG;
+        } else {
+            int up = st.bypass_upper_x10, lo = st.bypass_lower_x10;
+            if (cJSON_IsNumber(u)) {
+                double x = u->valuedouble * 10.0;
+                up = (int)(x < 0 ? x - 0.5 : x + 0.5);
+            }
+            if (cJSON_IsNumber(l)) {
+                double x = l->valuedouble * 10.0;
+                lo = (int)(x < 0 ? x - 0.5 : x + 0.5);
+            }
+            /* range checked here too, before the int16 cast could wrap a wild value into range */
+            bool in_range = up >= MVHR_BYPASS_LIMIT_MIN_X10 && up <= MVHR_BYPASS_LIMIT_MAX_X10 &&
+                            lo >= MVHR_BYPASS_LIMIT_MIN_X10 && lo <= MVHR_BYPASS_LIMIT_MAX_X10;
+            err |= in_range ? mvhr_set_bypass_limits((int16_t)up, (int16_t)lo) : ESP_ERR_INVALID_ARG;
+        }
         n++;
     }
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "reset_filter"))) {

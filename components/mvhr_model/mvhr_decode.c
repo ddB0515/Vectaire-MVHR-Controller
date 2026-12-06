@@ -52,6 +52,12 @@ static uint32_t decode_config(mvhr_state_t *st, const uint8_t *d, uint8_t len)
         st->night_start_min = start & 0x07FF;
         st->night_end_min = be16(&d[32]) & 0x07FF;
     }
+    /* Bypass thresholds: bytes 26..29 of the same 49-byte layout, int16 big-endian, 0.1 C */
+    st->bypass_limits_known = st->night_known;
+    if (st->bypass_limits_known) {
+        st->bypass_upper_x10 = (int16_t)be16(&d[26]);
+        st->bypass_lower_x10 = (int16_t)be16(&d[28]);
+    }
     return MVHR_G_VERSION;
 }
 
