@@ -76,7 +76,7 @@ typedef struct {
     uint8_t kind;           /* net_log_kind_t */
     bool drop;              /* a lost connection (counted), not a (re)connect */
     int8_t rssi;            /* dBm, 0 if unknown */
-    char text[72];
+    char text[96];
 } net_log_entry_t;
 
 void net_log_event(net_log_kind_t kind, bool drop, int8_t rssi, const char *fmt, ...)

@@ -319,7 +319,7 @@ static void handle_command(const char *obj, const char *val)
 
 /* For the connection log: the error the MQTT client reported just before it dropped the connection (empty if none).
    A drop without an error event is the client's own keepalive: no PINGRESP from the broker in time. */
-static char s_mqtt_error[56];
+static char s_mqtt_error[48];
 
 static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
@@ -348,7 +348,7 @@ static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *da
         if (was_up || s_mqtt_error[0]) {
             net_log_event(NET_LOG_MQTT, was_up, NET_LOG_RSSI_NOW, "MQTT %s: %s%s", was_up ? "lost" : "connect failed",
                           s_mqtt_error[0] ? s_mqtt_error : "no error, keepalive timeout?",
-                          n.state == NET_CONNECTED ? "" : " (Wi-Fi down)");
+                          n.state == NET_CONNECTED ? "" : ", Wi-Fi down");
         }
         s_mqtt_error[0] = 0;
         s_state = HA_CONNECTING;
@@ -387,9 +387,12 @@ static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *da
             snprintf(s_mqtt_error, sizeof(s_mqtt_error), "refused, code %d", ev->error_handle->connect_return_code);
         } else if (ev->error_handle && ev->error_handle->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT) {
             /* errno 104 reset by peer, 113 no route, 128 not connected, 119 in progress (timeout) */
-            snprintf(s_mqtt_error, sizeof(s_mqtt_error), "transport error, errno %d, %s",
-                     ev->error_handle->esp_transport_sock_errno,
-                     esp_err_to_name(ev->error_handle->esp_tls_last_esp_err));
+            const char *name = esp_err_to_name(ev->error_handle->esp_tls_last_esp_err);
+            if (!strncmp(name, "ESP_ERR_ESP_TLS_", 16)) {
+                name += 16;     /* "FAILED_CONNECT_TO_HOST" is enough */
+            }
+            snprintf(s_mqtt_error, sizeof(s_mqtt_error), "errno %d, %s",
+                     ev->error_handle->esp_transport_sock_errno, name);
         } else if (ev->error_handle) {
             snprintf(s_mqtt_error, sizeof(s_mqtt_error), "error type %d", ev->error_handle->error_type);
         }
