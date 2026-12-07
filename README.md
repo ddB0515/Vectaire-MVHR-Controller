@@ -262,8 +262,11 @@ The links at the bottom open two more pages:
   - the **unit's clock** as raw values (12/24 h, date format, time zone number, the UTC offset byte whose top bit may be the unit's own daylight saving flag),
   - the **outdoor temperature** three ways: as the unit reports it, the offset, and the value shown,
   - memory, Wi-Fi and the reason for the last restart,
-  - **connections**: the last 24 Wi-Fi and Home Assistant (MQTT) drops and reconnects since start-up, with the reason,
-    signal strength and free memory at that moment (also as JSON at `/api/netlog`),
+  - **connections**: Wi-Fi and MQTT drop counters, and the last 24 Wi-Fi and Home Assistant (MQTT) drops and
+    reconnects since start-up, newest first: the reason (Wi-Fi reason code, MQTT network error, or keepalive timeout),
+    the access point and channel on reconnect, signal strength and free memory at that moment. Times come from the
+    browser's clock. The log is kept in RAM only (about 2.6 KB), so a restart clears it; also as JSON at `/api/netlog`
+    (see [Troubleshooting](#troubleshooting)),
   - a stored crash report, if there is one,
   - the full bus trace since start-up.
 
@@ -458,6 +461,7 @@ MQTT settings are kept in both cases.
 |---|---|
 | "Unit not responding" | Diagnostics › **Run wiring test**. **No bus voltage on RX:** check the BUS wire, the divider and GND. **TX doesn't pull the bus low:** check the transistor, the base resistor and the TX pin. |
 | Unit responds only sometimes | Diagnostics › Bus: timeouts, CRC errors and bytes heard while idle. Make sure the original panel is disconnected. |
+| Home Assistant shows the device "Unavailable" for a few seconds now and then | Diagnostics › **Connections**: each Wi-Fi or MQTT drop with its reason. A **Wi-Fi lost** just before it points at the Wi-Fi or access point (the reason says which, e.g. beacon timeout or steered to another AP); **MQTT lost** with "no error, keepalive timeout" means the broker's replies didn't arrive in time; an errno is a network error. The broker's log usually shows `session taken over` at the same moment: the controller reconnected before the broker noticed the old connection was gone, so the broker published the "offline" last will. |
 | Controller restarts by itself | Diagnostics › System › **Last restart**. "Power on" means the supply dropped (power banks do this); "Crash" comes with a stored crash report. |
 | Can't reach `vectaire-xxxx.local` | On Linux, install `avahi-daemon` and `libnss-mdns`; under WSL, `ota.sh` asks Windows by itself. Or use the IP address (shown on the screen, in your router, or on the setup page after connecting). |
 | Wrong Wi-Fi, or moved house | Still reachable: Device › Change Wi-Fi network on the web page. Otherwise hold the button for 5 s (or, headless, press it for 1–4 s) and run the setup again. Without Wi-Fi the controller restarts after 15 minutes offline, trying again. |
@@ -470,7 +474,7 @@ MQTT settings are kept in both cases.
 | `main/` | Start-up, button, Kconfig options (pins, LED, simulator) |
 | `components/vectaire_bus` | Bus framing, CRC and UART transactions |
 | `components/mvhr_model` | Polls the unit, decodes its data, sends commands; built-in **unit simulator** for development |
-| `components/net` | Wi-Fi, setup hotspot and page, mDNS, OTA updates |
+| `components/net` | Wi-Fi, setup hotspot and page, mDNS, OTA updates, connection event log (`netlog.c`) |
 | `components/web` | Home page, diagnostics and JSON API |
 | `components/ha` | Home Assistant (MQTT discovery) |
 | `components/autoclock` | Daily network time for the unit's clock (summer time rules in `mvhr_model/dst.c`, the time zone list in `mvhr_model/timezones.c`, the decision logic in `mvhr_model/timesync.c`) |
