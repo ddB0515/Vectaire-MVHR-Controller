@@ -126,6 +126,10 @@ static const char *reason_detail(uint8_t reason)
         return "(AP restarted)";
     case WIFI_REASON_ROAMING:
         return "(roaming)";
+    case WIFI_REASON_MISSING_ACKS:
+        return "(AP: we missed its frames)";
+    case WIFI_REASON_SA_QUERY_TIMEOUT:
+        return "(SA query timeout: AP didn't answer)";
     default:
         return "";
     }
@@ -304,8 +308,9 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             bool was_up = s_status.state == NET_CONNECTED;
             s_failed_tries = was_up ? 0 : s_failed_tries + 1;
             if (was_up || s_failed_tries <= 3) {
-                net_log_event(NET_LOG_WIFI, was_up, e->rssi, "%s: reason %u %s", was_up ? "Wi-Fi lost"
-                              : "Wi-Fi retry failed", e->reason, reason_detail(e->reason));
+                net_log_event(NET_LOG_WIFI, was_up, e->rssi, "%s: reason %u%s%s", was_up ? "Wi-Fi lost"
+                              : "Wi-Fi retry failed", e->reason, reason_detail(e->reason)[0] ? " " : "",
+                              reason_detail(e->reason));
             }
         }
         xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -397,6 +402,9 @@ static esp_err_t wifi_base_init(void)
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_RETURN_ON_ERROR(esp_wifi_init(&cfg), TAG, "wifi init");
     ESP_RETURN_ON_ERROR(esp_wifi_set_storage(WIFI_STORAGE_RAM), TAG, "storage");   /* we keep our own copy */
+    /* No modem sleep: the controller runs from the unit's supply, and while asleep it missed the access point's
+       frames often enough that the AP dropped it every few hours (reason 34 missing ACKs, 209 SA query timeout). */
+    ESP_RETURN_ON_ERROR(esp_wifi_set_ps(WIFI_PS_NONE), TAG, "power save");
     ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi_event, NULL), TAG, "ev");
     ESP_RETURN_ON_ERROR(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_ip_event, NULL), TAG, "ev");
 
