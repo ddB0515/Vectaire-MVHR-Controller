@@ -262,6 +262,8 @@ The links at the bottom open two more pages:
   - the **unit's clock** as raw values (12/24 h, date format, time zone number, the UTC offset byte whose top bit may be the unit's own daylight saving flag),
   - the **outdoor temperature** three ways: as the unit reports it, the offset, and the value shown,
   - memory, Wi-Fi and the reason for the last restart,
+  - **connections**: the last 24 Wi-Fi and Home Assistant (MQTT) drops and reconnects since start-up, with the reason,
+    signal strength and free memory at that moment (also as JSON at `/api/netlog`),
   - a stored crash report, if there is one,
   - the full bus trace since start-up.
 

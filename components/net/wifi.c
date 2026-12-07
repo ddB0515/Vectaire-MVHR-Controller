@@ -93,6 +93,44 @@ static const char *reason_text(uint8_t reason)
     }
 }
 
+/* More detail than reason_text(), for the Diagnostics connection log */
+static const char *reason_detail(uint8_t reason)
+{
+    switch (reason) {
+    case WIFI_REASON_AUTH_EXPIRE:
+        return "(auth expired)";
+    case WIFI_REASON_AUTH_LEAVE:
+        return "(AP deauthenticated us)";
+    case WIFI_REASON_DISASSOC_DUE_TO_INACTIVITY:
+        return "(AP: inactivity)";
+    case WIFI_REASON_ASSOC_TOOMANY:
+        return "(AP: too many clients)";
+    case WIFI_REASON_ASSOC_LEAVE:
+        return "(we left)";
+    case WIFI_REASON_BSS_TRANSITION_DISASSOC:
+        return "(AP steered us away)";
+    case WIFI_REASON_BEACON_TIMEOUT:
+        return "(beacon timeout: AP not heard)";
+    case WIFI_REASON_NO_AP_FOUND:
+        return "(network not found)";
+    case WIFI_REASON_AUTH_FAIL:
+        return "(auth failed)";
+    case WIFI_REASON_ASSOC_FAIL:
+        return "(association failed)";
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+        return "(handshake timeout)";
+    case WIFI_REASON_CONNECTION_FAIL:
+        return "(connection failed)";
+    case WIFI_REASON_AP_TSF_RESET:
+        return "(AP restarted)";
+    case WIFI_REASON_ROAMING:
+        return "(roaming)";
+    default:
+        return "";
+    }
+}
+
 static void mdns_up(void)
 {
     if (s_mdns_up) {
@@ -260,6 +298,16 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
     case WIFI_EVENT_STA_DISCONNECTED: {
         const wifi_event_sta_disconnected_t *e = data;
         ESP_LOGW(TAG, "disconnected (reason %d)", e->reason);
+        {
+            /* a lost connection always; failed retries only the first few, so a long outage can't flush the log */
+            static uint32_t s_failed_tries;
+            bool was_up = s_status.state == NET_CONNECTED;
+            s_failed_tries = was_up ? 0 : s_failed_tries + 1;
+            if (was_up || s_failed_tries <= 3) {
+                net_log_event(NET_LOG_WIFI, was_up, e->rssi, "%s: reason %u %s", was_up ? "Wi-Fi lost"
+                              : "Wi-Fi retry failed", e->reason, reason_detail(e->reason));
+            }
+        }
         xSemaphoreTake(s_lock, portMAX_DELAY);
         s_status.ip[0] = 0;
         strlcpy(s_status.last_error, reason_text(e->reason), sizeof(s_status.last_error));
@@ -301,7 +349,7 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
         return;
     }
     const ip_event_got_ip_t *e = data;
-    wifi_ap_record_t ap;
+    wifi_ap_record_t ap = {0};
     xSemaphoreTake(s_lock, portMAX_DELAY);
     esp_ip4addr_ntoa(&e->ip_info.ip, s_status.ip, sizeof(s_status.ip));
     if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
@@ -310,6 +358,13 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
     s_status.last_error[0] = 0;
     xSemaphoreGive(s_lock);
     ESP_LOGI(TAG, "connected to '%s', IP %s", s_status.sta_ssid, s_status.ip);
+    {
+        uint8_t ch = 0;
+        wifi_second_chan_t ch2;
+        esp_wifi_get_channel(&ch, &ch2);
+        net_log_event(NET_LOG_WIFI, false, s_status.rssi, "Wi-Fi connected, IP %s, ch %u, AP %02x:%02x:%02x:%02x:%02x:%02x",
+                      s_status.ip, ch, ap.bssid[0], ap.bssid[1], ap.bssid[2], ap.bssid[3], ap.bssid[4], ap.bssid[5]);
+    }
 
     if (s_status.state == NET_TESTING) {
         /* credentials work: make them permanent */

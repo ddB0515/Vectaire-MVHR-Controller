@@ -317,12 +317,18 @@ static void handle_command(const char *obj, const char *val)
     ESP_LOGI(TAG, "command %s = %s: %s", obj, val, esp_err_to_name(err));
 }
 
+/* For the connection log: the error the MQTT client reported just before it dropped the connection (empty if none).
+   A drop without an error event is the client's own keepalive: no PINGRESP from the broker in time. */
+static char s_mqtt_error[56];
+
 static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     esp_mqtt_event_handle_t ev = data;
     switch ((esp_mqtt_event_id_t)id) {
     case MQTT_EVENT_CONNECTED: {
         ESP_LOGI(TAG, "connected to broker");
+        net_log_event(NET_LOG_MQTT, false, NET_LOG_RSSI_NOW, "MQTT connected");
+        s_mqtt_error[0] = 0;
         s_state = HA_CONNECTED;
         char topic[80];
         snprintf(topic, sizeof(topic), "%s/+/set", s_base);
@@ -332,12 +338,22 @@ static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *da
         kick();
         break;
     }
-    case MQTT_EVENT_DISCONNECTED:
-        if (s_state == HA_CONNECTED) {
+    case MQTT_EVENT_DISCONNECTED: {
+        bool was_up = s_state == HA_CONNECTED;
+        if (was_up) {
             ESP_LOGW(TAG, "disconnected from broker");
         }
+        net_status_t n;
+        net_get_status(&n);
+        if (was_up || s_mqtt_error[0]) {
+            net_log_event(NET_LOG_MQTT, was_up, NET_LOG_RSSI_NOW, "MQTT %s: %s%s", was_up ? "lost" : "connect failed",
+                          s_mqtt_error[0] ? s_mqtt_error : "no error, keepalive timeout?",
+                          n.state == NET_CONNECTED ? "" : " (Wi-Fi down)");
+        }
+        s_mqtt_error[0] = 0;
         s_state = HA_CONNECTING;
         break;
+    }
     case MQTT_EVENT_DATA: {
         char topic[96], val[32];
         if (ev->topic_len >= (int)sizeof(topic) || ev->data_len >= (int)sizeof(val) || ev->current_data_offset) {
@@ -368,6 +384,14 @@ static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *da
         if (ev->error_handle && ev->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED) {
             ESP_LOGW(TAG, "broker refused the connection (code %d): check user and password",
                      ev->error_handle->connect_return_code);
+            snprintf(s_mqtt_error, sizeof(s_mqtt_error), "refused, code %d", ev->error_handle->connect_return_code);
+        } else if (ev->error_handle && ev->error_handle->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT) {
+            /* errno 104 reset by peer, 113 no route, 128 not connected, 119 in progress (timeout) */
+            snprintf(s_mqtt_error, sizeof(s_mqtt_error), "transport error, errno %d, %s",
+                     ev->error_handle->esp_transport_sock_errno,
+                     esp_err_to_name(ev->error_handle->esp_tls_last_esp_err));
+        } else if (ev->error_handle) {
+            snprintf(s_mqtt_error, sizeof(s_mqtt_error), "error type %d", ev->error_handle->error_type);
         }
         break;
     default:

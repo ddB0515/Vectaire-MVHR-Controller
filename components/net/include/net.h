@@ -67,6 +67,23 @@ bool net_password_ok(httpd_req_t *req);
 /* Send a reply in small chunks: still works when memory is too fragmented for one large network buffer. */
 esp_err_t net_send_chunked(httpd_req_t *req, const char *data, size_t len);
 
+/* Connection event log (RAM only, the last 24): Wi-Fi and MQTT drops and reconnects for the Diagnostics page. */
+typedef enum { NET_LOG_WIFI = 0, NET_LOG_MQTT = 1 } net_log_kind_t;
+#define NET_LOG_RSSI_NOW    INT8_MIN    /* rssi argument: read the current signal */
+typedef struct {
+    uint32_t uptime_ms;     /* when, since boot */
+    uint32_t heap_free;     /* internal RAM free at that moment */
+    uint8_t kind;           /* net_log_kind_t */
+    bool drop;              /* a lost connection (counted), not a (re)connect */
+    int8_t rssi;            /* dBm, 0 if unknown */
+    char text[72];
+} net_log_entry_t;
+
+void net_log_event(net_log_kind_t kind, bool drop, int8_t rssi, const char *fmt, ...)
+    __attribute__((format(printf, 4, 5)));
+/* Copies the newest entries (up to max), oldest first; returns how many. The drop counters count since boot. */
+int net_log_get(net_log_entry_t *out, int max, uint32_t *wifi_drops, uint32_t *mqtt_drops);
+
 #ifdef __cplusplus
 }
 #endif

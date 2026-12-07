@@ -83,6 +83,12 @@ a{color:var(--accent)}
 </div>
 
 <div class="card">
+  <h2>Connections <small id="conncount"></small></h2>
+  <p class="meta">Wi-Fi and Home Assistant (MQTT) drops and reconnects since the last restart, newest first (the last 24). Times are from this browser's clock. "Keepalive timeout" means the broker didn't answer the controller's ping in time.</p>
+  <pre id="netlog">-</pre>
+</div>
+
+<div class="card">
   <h2>Bus trace</h2>
   <p class="meta">Every byte from start-up until 4096 entries. T sent, R reply, I heard while idle, S discarded, K reply ok, X timeout.</p>
   <button class="ghost" id="loadtrace">Show trace</button>
@@ -99,7 +105,16 @@ function set(id,t,cls){const e=$(id);e.textContent=t;e.className=cls||'';}
 async function j(u){const r=await fetch(u,{cache:'no-store'});return r.json();}
 async function poll(){
   try{
-    const [b,c,s]=await Promise.all([j('/api/bus'),j('/api/crash'),j('/api/state')]);
+    const [b,c,s,nl]=await Promise.all([j('/api/bus'),j('/api/crash'),j('/api/state'),j('/api/netlog').catch(()=>null)]);
+    if(nl){
+      set('conncount',`Wi-Fi drops ${nl.wifi_drops} · MQTT drops ${nl.mqtt_drops}`,nl.wifi_drops||nl.mqtt_drops?'warn':'ok');
+      const p2=n=>String(n).padStart(2,'0'),now=Date.now();
+      $('netlog').textContent=nl.events.slice().reverse().map(e=>{
+        const t=new Date(now-e.ago_s*1000);
+        return `${p2(t.getDate())}/${p2(t.getMonth()+1)} ${p2(t.getHours())}:${p2(t.getMinutes())}:${p2(t.getSeconds())}  `+
+          `${e.drop?'!':' '} ${e.kind==='wifi'?'Wi-Fi':'MQTT '}  ${e.text}`+(e.rssi?`  [${e.rssi} dBm]`:'')+`  heap ${Math.round(e.heap_free/1024)} KB`;
+      }).join('\n')||'No events yet';
+    }
     const d=s.device||{};
     set('sub',(d.name||'Vectaire')+(b.simulated?' · simulated unit':''));
     const lost=b.requests?((b.requests-b.replies)/b.requests*100):0;
