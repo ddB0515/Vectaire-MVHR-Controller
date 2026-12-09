@@ -345,7 +345,11 @@ static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *da
         }
         net_status_t n;
         net_get_status(&n);
-        if (was_up || s_mqtt_error[0]) {
+        /* a lost connection always; failed retries only the first few, so a long outage (it retries every few
+           seconds) can't push the drop and its reason out of the log */
+        static uint32_t s_failed_tries;
+        s_failed_tries = was_up ? 0 : s_failed_tries + 1;
+        if (was_up || (s_mqtt_error[0] && s_failed_tries <= 3)) {
             net_log_event(NET_LOG_MQTT, was_up, NET_LOG_RSSI_NOW, "MQTT %s: %s%s", was_up ? "lost" : "connect failed",
                           s_mqtt_error[0] ? s_mqtt_error : "no error, keepalive timeout?",
                           n.state == NET_CONNECTED ? "" : ", Wi-Fi down");
