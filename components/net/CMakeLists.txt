@@ -6,10 +6,10 @@ else()
 endif()
 
 idf_component_register(
-    SRCS "ota.c" "wifi.c" "portal.c" "captive_dns.c"
+    SRCS "ota.c" "wifi.c" "portal.c" "captive_dns.c" "netlog.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "."
     REQUIRES esp_http_server
-    PRIV_REQUIRES app_update esp_app_format bootloader_support esp_wifi esp_netif esp_event esp_timer lwip ${json} settings log espressif__mdns
+    PRIV_REQUIRES app_update esp_app_format bootloader_support esp_wifi esp_netif esp_event esp_timer lwip ${json} settings log espressif__mdns heap
     EMBED_TXTFILES "www/setup.html" "www/ha.html"
 )

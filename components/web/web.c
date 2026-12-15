@@ -469,6 +469,44 @@ static esp_err_t trace_post(httpd_req_t *req)
     return httpd_resp_sendstr(req, "trace re-armed");
 }
 
+/* GET /api/netlog: the recent Wi-Fi and MQTT drops and reconnects (see net_log_event), newest last. "ago_s" is
+   relative to now, so the page can show local times without the controller's clock. */
+static esp_err_t netlog_get(httpd_req_t *req)
+{
+    static net_log_entry_t e[24];  /* httpd serves one request at a time */
+    uint32_t wifi_drops, mqtt_drops;
+    int n = net_log_get(e, sizeof(e) / sizeof(e[0]), &wifi_drops, &mqtt_drops);
+    uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddNumberToObject(o, "uptime_s", now_ms / 1000);
+    cJSON_AddNumberToObject(o, "wifi_drops", wifi_drops);
+    cJSON_AddNumberToObject(o, "mqtt_drops", mqtt_drops);
+    cJSON *arr = cJSON_AddArrayToObject(o, "events");
+    for (int i = 0; i < n; i++) {
+        cJSON *x = cJSON_CreateObject();
+        cJSON_AddNumberToObject(x, "ago_s", (now_ms - e[i].uptime_ms) / 1000.0);
+        cJSON_AddNumberToObject(x, "uptime_s", e[i].uptime_ms / 1000.0);
+        cJSON_AddStringToObject(x, "kind", e[i].kind == NET_LOG_WIFI ? "wifi" : "mqtt");
+        cJSON_AddBoolToObject(x, "drop", e[i].drop);
+        if (e[i].rssi) {
+            cJSON_AddNumberToObject(x, "rssi", e[i].rssi);
+        }
+        cJSON_AddNumberToObject(x, "heap_free", e[i].heap_free);
+        cJSON_AddStringToObject(x, "text", e[i].text);
+        cJSON_AddItemToArray(arr, x);
+    }
+    char *txt = cJSON_PrintUnformatted(o);
+    cJSON_Delete(o);
+    if (!txt) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "no memory");
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t err = net_send_chunked(req, txt, strlen(txt));
+    cJSON_free(txt);
+    return err;
+}
+
 /* GET /api/crash: why we last restarted, plus the stored core dump summary (pc and code addresses: the stack's on
    RISC-V, the backtrace on Xtensa; for addr2line against the .elf of the same build) */
 static esp_err_t crash_get(httpd_req_t *req)
@@ -535,6 +573,7 @@ static void register_handlers(httpd_handle_t srv)
         {.uri = "/api/bus/trace", .method = HTTP_GET, .handler = trace_get},
         {.uri = "/api/bus/trace", .method = HTTP_POST, .handler = trace_post},
         {.uri = "/api/crash", .method = HTTP_GET, .handler = crash_get},
+        {.uri = "/api/netlog", .method = HTTP_GET, .handler = netlog_get},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         if (httpd_register_uri_handler(srv, &uris[i]) != ESP_OK) {
