@@ -210,7 +210,8 @@ doesn't resolve `.local` names.
 - fan speed (1–3), with − and + buttons, and the bypass button,
 - the time and date,
 - a Wi-Fi icon (only while connected) and the Home Assistant logo (only while connected),
-- an alarm banner when there is an alarm.
+- an alarm banner when there is an alarm (tap it for details); while the unit asks for the filters to be cleaned, also
+  an orange filter icon in the top bar until the filter counter is reset.
 
 **Menu**:
 
