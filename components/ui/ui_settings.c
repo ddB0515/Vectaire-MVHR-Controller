@@ -1015,7 +1015,7 @@ void ui_show_device(void)
     lv_obj_align(ui_label(fans.row, &lv_font_montserrat_14, COL_MUTED, LV_SYMBOL_RIGHT), LV_ALIGN_RIGHT_MID, -4, 0);
     row_create(&s_row_off, list, 326, 46, &ic_thermo_16, "Outdoor temp offset", NULL, "-", outdoor_offset_cb, NULL);
     row_t corr;     /* shown value corrected for the heat the intake duct picks up from the house */
-    row_create(&corr, list, 372, 46, &ic_thermo_16, "Outdoor correction", NULL, NULL, NULL, NULL);
+    row_create(&corr, list, 372, 46, &ic_thermo_16, "Auto temp correction", NULL, NULL, NULL, NULL);
     s_corr_sw = themed_switch(corr.row, outdoor_correction_cb);
     lv_obj_set_state(s_corr_sw, LV_STATE_CHECKED, settings_get()->outdoor_correction);
     row_create(&s_row_fw, list, 418, 52, &ic_info_20, title, "", NULL, NULL, NULL);
