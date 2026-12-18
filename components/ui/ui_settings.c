@@ -1013,13 +1013,15 @@ void ui_show_device(void)
     lv_obj_add_flag(fans.row, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(fans.row, fan_speeds_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_align(ui_label(fans.row, &lv_font_montserrat_14, COL_MUTED, LV_SYMBOL_RIGHT), LV_ALIGN_RIGHT_MID, -4, 0);
-    row_create(&s_row_off, list, 326, 46, &ic_thermo_16, "Fixed outdoor temp offset", NULL, "-", outdoor_offset_cb, NULL);
-    /* 186 px, too wide next to the value button: wrap to "Fixed outdoor temp" / "offset" */
+    row_create(&s_row_off, list, 326, 46, &ic_thermo_16, "Fixed outdoor temp offset (display only)", NULL, "-",
+               outdoor_offset_cb, NULL);
+    /* too wide next to the value button: wraps to "Fixed outdoor temp" / "offset (display only)" (137 of 165 px) */
     lv_label_set_long_mode(s_row_off.title, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(s_row_off.title, 165);
     row_t corr;     /* shown value corrected for the heat the intake duct picks up from the house */
-    row_create(&corr, list, 372, 46, &ic_thermo_16, "Auto outdoor temp correction", NULL, NULL, NULL, NULL);
-    /* too long for one line next to the switch (215 px of ~200): wrap to "Auto outdoor temp" / "correction" */
+    row_create(&corr, list, 372, 46, &ic_thermo_16, "Auto outdoor temp correction (display only)", NULL, NULL,
+               NULL, NULL);
+    /* too long next to the switch: wraps to "Auto outdoor temp" / "correction (display only)" (170 of 200 px) */
     lv_label_set_long_mode(corr.title, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(corr.title, 200);
     s_corr_sw = themed_switch(corr.row, outdoor_correction_cb);

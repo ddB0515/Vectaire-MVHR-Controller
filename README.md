@@ -313,10 +313,10 @@ hour late.
 | Where | What |
 |---|---|
 | **Home Assistant** | Always both: *Outdoor temperature* (the unit's reading plus the offset, as before) and *Outdoor temperature corrected*, plus the *Auto outdoor temp correction* switch (configuration) |
-| **Screen** | Menu › Device › **Auto outdoor temp correction**. On: the home screen shows the corrected value with "corrected" under it |
-| **Web page** | Settings card, **Auto outdoor temp correction** Off/On. On: the overview shows the corrected value, marked the same way |
+| **Screen** | Menu › Device › **Auto outdoor temp correction (display only)**. On: the home screen shows the corrected value with "corrected" under it |
+| **Web page** | Settings card, **Auto outdoor temp correction (display only)** Off/On. On: the overview shows the corrected value, marked the same way |
 
-Off by default, saved on the controller. Like the offset, it changes only what is shown: the unit decides bypass and
+Off by default, saved on the controller. Like the fixed offset, it changes only what is shown, which is why both are labelled "(display only)": the unit decides bypass and
 frost protection on its own reading. So the [bypass lower limit](#bypass-limits) of 16 °C means about 14 °C of
 corrected outdoor temperature.
 
