@@ -118,7 +118,7 @@ ul.nets li.sel{background:var(--bg)}
   <div class="row"><div><label for="overrun">Overrun (0–90 min)</label><input id="overrun" type="number" min="0" max="90"></div><button data-save="overrun">Save</button></div>
   <div class="row"><div><label for="outoff">Outdoor temperature offset (−10 to +10 °C)</label><input id="outoff" type="number" min="-10" max="10" step="0.1"></div><button data-save="outoff">Save</button></div>
   <p class="meta">Added to the outdoor temperature shown here, on the screen and sent to Home Assistant. It does not change what the unit itself uses.</p>
-  <label>Auto temp correction <span class="meta">(outdoor)</span></label>
+  <label>Auto outdoor temp correction</label>
   <div class="seg" id="outcorr"><button data-v="false">Off</button><button data-v="true">On</button></div>
   <p class="meta">The unit measures outdoor air in its intake duct, after it has picked up some heat from the house: about a fifth of the indoor–outdoor difference, so it reads 2 °C too warm on mild days and up to 5 °C on cold nights. On: this page and the screen show the corrected value, marked “corrected”. Home Assistant always gets both (Outdoor temperature and Outdoor temperature corrected). The offset is added on top. The unit itself keeps using its own reading.</p>
   <div id="nightbox">
@@ -337,7 +337,7 @@ $('unlock').onclick=async()=>{
 for(const b of $('fan').children)b.onclick=()=>send({fan:+b.dataset.v},'Fan speed '+b.dataset.v);
 for(const b of $('bypass').children)b.onclick=()=>send({bypass:b.dataset.v},'Bypass');
 for(const b of $('holiday').children)b.onclick=()=>send({holiday:b.dataset.v==='true'},'Holiday mode');
-for(const b of $('outcorr').children)b.onclick=()=>send({out_corr:b.dataset.v==='true'},'Auto temp correction');
+for(const b of $('outcorr').children)b.onclick=()=>send({out_corr:b.dataset.v==='true'},'Auto outdoor temp correction');
 for(const b of $('night').children)b.onclick=()=>send({night:{on:b.dataset.v==='true'}},'Night mode');
 for(const id of ['outoff','rhset','bdelay','overrun','nstart','nend','byup','bylo'])$(id).oninput=()=>dirty[id]=true;
 const FANIDS=['fi1','fi2','fi3','fo1','fo2','fo3'];

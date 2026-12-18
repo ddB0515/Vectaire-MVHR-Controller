@@ -61,7 +61,7 @@ static const entity_t s_entities[] = {
     {.kind = E_SWITCH, .obj = "holiday", .name = "Holiday mode", .icon = "mdi:beach"},
     {.kind = E_SWITCH, .obj = "night", .name = "Night mode", .icon = "mdi:weather-night", .category = "config"},
     /* which outdoor value the controller's screen and web page show; both sensors above are sent either way */
-    {.kind = E_SWITCH, .obj = "out_corr", .name = "Auto temp correction", .icon = "mdi:thermometer-check",
+    {.kind = E_SWITCH, .obj = "out_corr", .name = "Auto outdoor temp correction", .icon = "mdi:thermometer-check",
      .category = "config"},
     {.kind = E_NUMBER, .obj = "rh_set", .name = "Humidity setpoint", .unit = "%", .icon = "mdi:water-percent",
      .category = "config", .min = 35, .max = 99, .step = 1},

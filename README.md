@@ -205,7 +205,7 @@ doesn't resolve `.local` names.
   above 99 %, as on the original panel),
 - the **intake and exhaust fan** percentages above the roof (intake left, exhaust right),
 - the **outdoor temperature** on the right, with the current function below it when there is one (holiday, night
-  mode …; "Boost active" during a boost). With [auto temp correction](#auto-temp-correction) on it is the corrected
+  mode …; "Boost active" during a boost). With [auto outdoor temp correction](#auto-outdoor-temp-correction) on it is the corrected
   value, with "corrected" under it,
 - fan speed (1–3), with − and + buttons, and the bypass button,
 - the time and date,
@@ -223,7 +223,7 @@ doesn't resolve `.local` names.
 | Bypass | Summer bypass: auto, or forced on/off. Under the options: the unit's [bypass limits](#bypass-limits) |
 | Clock | Sets the unit's time and date by hand; **Network time** (see [Network time](#network-time)) |
 | Filter | Filter saturation, hours of service, power outages; reset the filter counter after a filter change |
-| Device | Wi-Fi, Home Assistant, dark theme, **dim after**, **dim level** (1, 5, 10, 25 or 50 %), **screen off after**, [**fan speeds**](#fan-speed-settings), **outdoor temp offset** (−10.0 to +10.0 °C in 0.1 steps), [**auto temp correction**](#auto-temp-correction) on/off, firmware version (tap it to see the device password) |
+| Device | Wi-Fi, Home Assistant, dark theme, **dim after**, **dim level** (1, 5, 10, 25 or 50 %), **screen off after**, [**fan speeds**](#fan-speed-settings), **outdoor temp offset** (−10.0 to +10.0 °C in 0.1 steps), [**auto outdoor temp correction**](#auto-outdoor-temp-correction) on/off, firmware version (tap it to see the device password) |
 
 **Alarms** pop up by themselves. A **fire alarm** takes over the whole screen.
 
@@ -245,7 +245,7 @@ to the home screen.
 |---|---|
 | **Overview** | The same picture as the controller's home screen: airflow mode (with icon and colour), indoor temperature and humidity, intake and exhaust fan %, outdoor temperature, and the current function |
 | **Ventilation** | Fan speed, boost state (off / delay / on / overrun), bypass (with what it does now, and the unit's auto-bypass temperature limits once its settings have been read), holiday mode on/off |
-| **Settings** | Humidity setpoint, boost delay, overrun, night mode, outdoor temperature offset, [auto temp correction](#auto-temp-correction) |
+| **Settings** | Humidity setpoint, boost delay, overrun, night mode, outdoor temperature offset, [auto outdoor temp correction](#auto-outdoor-temp-correction) |
 | **Fan speed settings** | The installer fan percentages per speed. Shown only once the unit's settings have been read; editable when unlocked, see [Fan speed settings](#fan-speed-settings) |
 | **Bypass limits** | The unit's indoor and outdoor limits for auto bypass. Shown only once the unit's settings have been read; editable when unlocked, see [Bypass limits](#bypass-limits) |
 | **Maintenance** | Filter saturation, reset filter counter, hours of service, the unit's clock (**Set unit clock to this device's time**, and [network time](#network-time)) |
@@ -262,7 +262,7 @@ The links at the bottom open two more pages:
   - the wiring test,
   - the **unit's clock** as raw values (12/24 h, date format, time zone number, the UTC offset byte whose top bit may be the unit's own daylight saving flag),
   - the **outdoor temperature**: as the unit reports it, the offset, the value with the offset, and the corrected value
-    (with whether [auto temp correction](#auto-temp-correction) is on),
+    (with whether [auto outdoor temp correction](#auto-outdoor-temp-correction) is on),
   - memory, Wi-Fi and the reason for the last restart,
   - **connections**: Wi-Fi and MQTT drop counters, and the last 24 Wi-Fi and Home Assistant (MQTT) drops and
     reconnects since start-up, newest first: the reason (Wi-Fi reason code, MQTT network error, or keepalive timeout),
@@ -282,8 +282,8 @@ You need an MQTT broker (for example the Mosquitto add-on) and the MQTT integrat
 
 | Type | Entities |
 |---|---|
-| Sensors | Indoor/outdoor temperature, outdoor temperature corrected (see [Auto temp correction](#auto-temp-correction)), indoor humidity, intake/exhaust fan (%), mode (heat recovery / bypass / intake motor off), boost (off / delay / on / overrun), filter saturation, function, alarm, hours of service, power outages, Wi-Fi signal |
-| Controls | Fan speed (1/2/3), bypass, holiday mode, night mode, humidity setpoint, boost delay, overrun, bypass upper/lower limit (see [Bypass limits](#bypass-limits)), auto temp correction |
+| Sensors | Indoor/outdoor temperature, outdoor temperature corrected (see [Auto outdoor temp correction](#auto-outdoor-temp-correction)), indoor humidity, intake/exhaust fan (%), mode (heat recovery / bypass / intake motor off), boost (off / delay / on / overrun), filter saturation, function, alarm, hours of service, power outages, Wi-Fi signal |
+| Controls | Fan speed (1/2/3), bypass, holiday mode, night mode, humidity setpoint, boost delay, overrun, bypass upper/lower limit (see [Bypass limits](#bypass-limits)), auto outdoor temp correction |
 | Binary sensors | Problem, fire alarm, frost protection |
 | Button | Reset filter counter |
 
@@ -293,7 +293,7 @@ The same corrected value is shown on the screen and the web page; the Diagnostic
 the offset and the shown value. The offset changes only what is displayed and reported, not what the unit itself uses.
 A new offset reaches Home Assistant with the next regular update (the "Update every" time).
 
-### Auto temp correction
+### Auto outdoor temp correction
 
 The unit measures the outdoor air in its intake duct, after the air has already picked up some heat from the house.
 The reading comes out too warm by about a fifth of the indoor–outdoor difference: around 2 °C on mild days, up to
@@ -303,7 +303,7 @@ The reading comes out too warm by about a fifth of the indoor–outdoor differen
 |---|---|---|---|
 | Unit's reading | +3.2 °C | 1.0 | +1.7 to +5.5 °C |
 | A fixed −3 °C offset | +0.2 °C | 1.0 | −1.3 to +2.5 °C |
-| **Auto temp correction** | **−0.1 °C** | **0.5** | **−1.2 to +1.0 °C** |
+| **Auto outdoor temp correction** | **−0.1 °C** | **0.5** | **−1.2 to +1.0 °C** |
 
 The correction uses only the unit's own two readings, nothing online:
 `corrected = (outdoor − 0.22 × indoor) ÷ 0.78`, then the outdoor offset is added on top. A fixed offset can't do this,
@@ -312,9 +312,9 @@ hour late.
 
 | Where | What |
 |---|---|
-| **Home Assistant** | Always both: *Outdoor temperature* (the unit's reading plus the offset, as before) and *Outdoor temperature corrected*, plus the *Auto temp correction* switch (configuration) |
-| **Screen** | Menu › Device › **Auto temp correction**. On: the home screen shows the corrected value with "corrected" under it |
-| **Web page** | Settings card, **Auto temp correction** Off/On. On: the overview shows the corrected value, marked the same way |
+| **Home Assistant** | Always both: *Outdoor temperature* (the unit's reading plus the offset, as before) and *Outdoor temperature corrected*, plus the *Auto outdoor temp correction* switch (configuration) |
+| **Screen** | Menu › Device › **Auto outdoor temp correction**. On: the home screen shows the corrected value with "corrected" under it |
+| **Web page** | Settings card, **Auto outdoor temp correction** Off/On. On: the overview shows the corrected value, marked the same way |
 
 Off by default, saved on the controller. Like the offset, it changes only what is shown: the unit decides bypass and
 frost protection on its own reading. So the [bypass lower limit](#bypass-limits) of 16 °C means about 14 °C of
