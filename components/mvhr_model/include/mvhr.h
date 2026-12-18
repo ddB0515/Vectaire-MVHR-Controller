@@ -74,6 +74,9 @@ typedef struct {
     int16_t temp_supply_x10;    /* outside / supply air, 0.1 C, with the outdoor offset added (see below) */
     int16_t temp_supply_raw_x10;    /* the same as the unit reports it (filled in by mvhr_get_state) */
     int16_t outdoor_offset_x10;     /* the offset that was added (filled in by mvhr_get_state) */
+    int16_t temp_outdoor_corrected_x10; /* outdoor corrected for duct heat (mvhr_outdoor_correct_x10) plus the offset,
+                                           always filled in by mvhr_get_state; see mvhr_outdoor_shown_x10() */
+    bool outdoor_correction;        /* the screen and web page show the corrected value (filled in by mvhr_get_state) */
     uint8_t status;             /* raw status byte: function (low nibble) + indicators */
     uint16_t humidity_x10;      /* status bytes 7-8: relative humidity (inside), 0.1 %; see mvhr_humidity_shown() */
     uint8_t fan_speed;          /* 1..3 */
@@ -119,6 +122,19 @@ bool mvhr_is_simulated(void);
    is displayed and reported: the unit itself keeps using its own reading. */
 #define MVHR_OUTDOOR_OFFSET_MAX_X10 100
 esp_err_t mvhr_set_outdoor_offset(int16_t x10);
+
+/* Outdoor correction. The unit's outdoor sensor sits in the intake duct, where the air has already picked up heat from
+   the house: about 22 % of the indoor-outdoor difference (fitted against a weather service over December 2026: +1.7 C
+   on mild days, +5.5 C near 0 C). corrected = (outdoor - 0.22 x indoor) / 0.78, from the unit's own two readings.
+   Like the offset it only changes what is shown: the unit decides bypass and frost on its own reading. */
+#define MVHR_OUTDOOR_CORR_K_PCT     22
+int16_t mvhr_outdoor_correct_x10(int16_t outdoor_x10, int16_t indoor_x10);
+/* on: the screen and the web page show the corrected value. Home Assistant always gets both. */
+void mvhr_set_outdoor_correction(bool on);
+static inline int16_t mvhr_outdoor_shown_x10(const mvhr_state_t *st)
+{
+    return st->outdoor_correction ? st->temp_outdoor_corrected_x10 : st->temp_supply_x10;
+}
 
 /* Snapshot of the current state (thread-safe). */
 void mvhr_get_state(mvhr_state_t *out);

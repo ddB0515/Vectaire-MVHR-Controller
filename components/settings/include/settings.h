@@ -37,6 +37,7 @@ typedef struct {
     uint16_t dim_timeout_s;         /* no touch for this long: dim the backlight; 0 = never */
     uint16_t screen_timeout_s;      /* no touch for this long: backlight off; 0 = never */
     int16_t outdoor_offset_x10;     /* added to the outdoor temperature shown and sent to Home Assistant, 0.1 C */
+    bool outdoor_correction;        /* screen and web page show the duct-corrected outdoor temperature (default off) */
     bool ntp_on;                    /* set the unit's clock from network time (autoclock) */
     int16_t tz_std_x10;             /* standard (winter) time offset from UTC in tenths of an hour, -120..+140 */
     uint8_t dst_rule;               /* summer time rule for network time: dst_rule_t, 4 = none (standard time all year) */

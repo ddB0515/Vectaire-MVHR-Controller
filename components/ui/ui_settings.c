@@ -668,6 +668,7 @@ static void fmt_duration(char *out, size_t size, uint16_t s)
 static const uint8_t s_dim_pct_steps[] = {1, 5, 10, 25, 50};
 
 static row_t s_row_ha, s_row_fw, s_row_dl, s_row_off;
+static lv_obj_t *s_corr_sw;     /* Outdoor correction, also switched from the web page or Home Assistant */
 static bool s_show_password;
 
 static void device_refresh(const mvhr_state_t *st)
@@ -706,6 +707,7 @@ static void device_refresh(const mvhr_state_t *st)
     lv_label_set_text_fmt(s_row_dl.value, "%u%%", settings_get()->dim_pct);
     int off = settings_get()->outdoor_offset_x10;
     lv_label_set_text_fmt(s_row_off.value, "%c%d.%d", off < 0 ? '-' : '+', abs(off) / 10, abs(off) % 10);
+    lv_obj_set_state(s_corr_sw, LV_STATE_CHECKED, st->outdoor_correction);
     fmt_duration(buf, sizeof(buf), settings_get()->screen_timeout_s);
     lv_label_set_text(s_row_c.value, buf);
     if (s_show_password) {
@@ -762,6 +764,14 @@ static void outdoor_offset_set(int x10)
     s.outdoor_offset_x10 = (int16_t)x10;
     settings_save(&s);
     mvhr_set_outdoor_offset((int16_t)x10);
+}
+
+static void outdoor_correction_cb(lv_event_t *e)
+{
+    settings_t s = *settings_get();
+    s.outdoor_correction = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
+    settings_save(&s);
+    mvhr_set_outdoor_correction(s.outdoor_correction);
 }
 
 static void outdoor_offset_cb(lv_event_t *e)
@@ -1004,7 +1014,11 @@ void ui_show_device(void)
     lv_obj_add_event_cb(fans.row, fan_speeds_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_align(ui_label(fans.row, &lv_font_montserrat_14, COL_MUTED, LV_SYMBOL_RIGHT), LV_ALIGN_RIGHT_MID, -4, 0);
     row_create(&s_row_off, list, 326, 46, &ic_thermo_16, "Outdoor temp offset", NULL, "-", outdoor_offset_cb, NULL);
-    row_create(&s_row_fw, list, 372, 52, &ic_info_20, title, "", NULL, NULL, NULL);
+    row_t corr;     /* shown value corrected for the heat the intake duct picks up from the house */
+    row_create(&corr, list, 372, 46, &ic_thermo_16, "Outdoor correction", NULL, NULL, NULL, NULL);
+    s_corr_sw = themed_switch(corr.row, outdoor_correction_cb);
+    lv_obj_set_state(s_corr_sw, LV_STATE_CHECKED, settings_get()->outdoor_correction);
+    row_create(&s_row_fw, list, 418, 52, &ic_info_20, title, "", NULL, NULL, NULL);
     lv_obj_set_style_border_width(s_row_fw.row, 0, 0);
     lv_obj_add_flag(s_row_fw.row, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_row_fw.row, password_cb, LV_EVENT_CLICKED, NULL);

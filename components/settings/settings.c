@@ -115,6 +115,9 @@ esp_err_t settings_init(void)
         if (nvs_get_i16(h, "out_off", &i16) == ESP_OK && i16 >= -100 && i16 <= 100) {
             s_settings.outdoor_offset_x10 = i16;
         }
+        if (nvs_get_u8(h, "out_corr", &u8) == ESP_OK) {
+            s_settings.outdoor_correction = u8;
+        }
         if (nvs_get_u8(h, "ntp_on", &u8) == ESP_OK) {
             s_settings.ntp_on = u8;
         }
@@ -165,6 +168,7 @@ esp_err_t settings_save(const settings_t *s)
     err |= nvs_set_u16(h, "dim", s->dim_timeout_s);
     err |= nvs_set_u8(h, "dim_pct", s->dim_pct);
     err |= nvs_set_i16(h, "out_off", s->outdoor_offset_x10);
+    err |= nvs_set_u8(h, "out_corr", s->outdoor_correction);
     err |= nvs_set_u8(h, "ntp_on", s->ntp_on);
     err |= nvs_set_i16(h, "tz_x10", s->tz_std_x10);
     err |= nvs_set_u8(h, "dst_rule", s->dst_rule);

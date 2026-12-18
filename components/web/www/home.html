@@ -69,6 +69,7 @@ ul.nets li.sel{background:var(--bg)}
 .ov .pill{width:100%;height:calc(46*var(--u));border-radius:calc(8*var(--u));background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:calc(14*var(--u));line-height:1.2;text-transform:uppercase;padding:0 calc(5*var(--u))}
 .ov .pill{margin-top:calc(9*var(--u))}
 .ov .pill.hidden{display:none}
+.ov .pill.short{height:calc(41*var(--u));margin-top:0}   /* room for the "corrected" note, as on the screen */
 .fs{width:100%;border-collapse:collapse;margin-bottom:8px}.fs th{font-size:12px;font-weight:400;color:var(--muted);text-align:right;padding:2px 0}
 .fs input{display:block;margin-left:auto;width:6.4em;text-align:right;padding:6px 8px}.fs th,.fs td:first-child{white-space:nowrap}.fs th{padding-left:10px}.fs td:first-child{padding-right:10px}
 .fs td{padding:5px 0;text-align:right;border-top:1px solid var(--line)}.fs td:first-child{text-align:left}.fs tr.cur td{color:var(--accent);font-weight:600}
@@ -92,7 +93,7 @@ ul.nets li.sel{background:var(--bg)}
       <div class="g"><svg viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 1 0 4 0v-8.5a2 2 0 0 0 -4 0v8.5"/><path d="M10 9h4"/></svg><span id="tin">--</span></div>
       <div class="g"><svg viewBox="0 0 24 24"><path d="M7.5 7.5l4.5-4.5l4.5 4.5a6.4 6.4 0 1 1 -9 0z"/></svg><span id="rh">--</span></div>
     </div>
-    <div class="outd"><div class="k">OUTDOOR TEMP</div><div class="t" id="tout">--</div><div class="pill hidden" id="pill"></div></div>
+    <div class="outd"><div class="k">OUTDOOR TEMP</div><div class="t" id="tout">--</div><div class="k hidden" id="toutnote">corrected</div><div class="pill hidden" id="pill"></div></div>
   </div></div>
   <div class="h meta" id="rhnote"></div>
 </div>
@@ -117,6 +118,9 @@ ul.nets li.sel{background:var(--bg)}
   <div class="row"><div><label for="overrun">Overrun (0–90 min)</label><input id="overrun" type="number" min="0" max="90"></div><button data-save="overrun">Save</button></div>
   <div class="row"><div><label for="outoff">Outdoor temperature offset (−10 to +10 °C)</label><input id="outoff" type="number" min="-10" max="10" step="0.1"></div><button data-save="outoff">Save</button></div>
   <p class="meta">Added to the outdoor temperature shown here, on the screen and sent to Home Assistant. It does not change what the unit itself uses.</p>
+  <label>Outdoor correction</label>
+  <div class="seg" id="outcorr"><button data-v="false">Off</button><button data-v="true">On</button></div>
+  <p class="meta">The unit measures outdoor air in its intake duct, after it has picked up some heat from the house: about a fifth of the indoor–outdoor difference, so it reads 2 °C too warm on mild days and up to 5 °C on cold nights. On: this page and the screen show the corrected value, marked “corrected”. Home Assistant always gets both (Outdoor temperature and Outdoor temperature corrected). The offset is added on top. The unit itself keeps using its own reading.</p>
   <div id="nightbox">
     <label>Night mode (no boost between)</label>
     <div class="row">
@@ -262,7 +266,8 @@ function render(s){
   else if(s.alarms){b.className='banner';b.textContent='⚠ '+s.alarm;}
   else b.className='banner hidden';
   $('tin').innerHTML=s.t_in==null?'--':s.t_in.toFixed(1)+'<small> °C</small>';
-  $('tout').innerHTML=s.t_out==null?'--':s.t_out.toFixed(1)+'<small> °C</small>';
+  {const corr=!!s.out_corr&&s.t_out_corr!=null,t=corr?s.t_out_corr:s.t_out;
+   $('tout').innerHTML=t==null?'--':t.toFixed(1)+'<small> °C</small>';$('toutnote').classList.toggle('hidden',!corr);$('pill').classList.toggle('short',corr);}
   $('rh').textContent=rhText(s.rh);
   $('fanin').lastChild.textContent=s.fan_a!=null?s.fan_a+'%':'--';$('fanout').lastChild.textContent=s.fan_b!=null?s.fan_b+'%':'--';
   const m=$('mode'),af=s.airflow;m.style.color=af&&af!=='Intake motor off'?FLOWCOL[af]:'var(--muted)';
@@ -270,9 +275,9 @@ function render(s){
   const fn=s.function,pl=$('pill');pl.textContent=fn==='Boost'?'Boost active':fn;pl.classList.toggle('hidden',!fn||fn==='Normal');
   $('rhnote').textContent=s.rh!=null&&(s.rh<35||s.rh>99)?`reads ${Math.round(s.rh)} %, shown only within 35–99 %`:'';
   const bo=$('boost');bo.textContent=s.boost||'-';bo.className=s.boost&&s.boost!=='Off'?'on':'';
-  setSeg('fan',s.fan);setSeg('bypass',s.bypass);setSeg('holiday',s.holiday);
+  setSeg('fan',s.fan);setSeg('bypass',s.bypass);setSeg('holiday',s.holiday);setSeg('outcorr',s.out_corr);
   {const L=s.bypass_limits,e=$('bypasslim');e.classList.toggle('hidden',!L);
-   if(L)e.textContent='Auto bypass when indoor is above '+L.upper.toFixed(1)+' °C and outdoor is above '+L.lower.toFixed(1)+' °C (installer settings, see Bypass limits).';
+   if(L)e.textContent='Auto bypass when indoor is above '+L.upper.toFixed(1)+' °C and outdoor is above '+L.lower.toFixed(1)+' °C'+(s.out_corr?' (the unit’s own outdoor reading, not the corrected one)':'')+' (installer settings, see Bypass limits).';
    $('bylimcard').classList.toggle('hidden',!L);
    if(L){fill('byup',L.upper.toFixed(1));fill('bylo',L.lower.toFixed(1));}}
   $('bypassnow').textContent=s.bypass==='auto'&&s.airflow?(s.airflow==='Intake motor off'?'(now intake motor off)':'(now in '+s.airflow.toLowerCase()+' mode)'):'';
@@ -332,6 +337,7 @@ $('unlock').onclick=async()=>{
 for(const b of $('fan').children)b.onclick=()=>send({fan:+b.dataset.v},'Fan speed '+b.dataset.v);
 for(const b of $('bypass').children)b.onclick=()=>send({bypass:b.dataset.v},'Bypass');
 for(const b of $('holiday').children)b.onclick=()=>send({holiday:b.dataset.v==='true'},'Holiday mode');
+for(const b of $('outcorr').children)b.onclick=()=>send({out_corr:b.dataset.v==='true'},'Outdoor correction');
 for(const b of $('night').children)b.onclick=()=>send({night:{on:b.dataset.v==='true'}},'Night mode');
 for(const id of ['outoff','rhset','bdelay','overrun','nstart','nend','byup','bylo'])$(id).oninput=()=>dirty[id]=true;
 const FANIDS=['fi1','fi2','fi3','fo1','fo2','fo3'];

@@ -40,6 +40,7 @@
 <div class="ctl">
   <label>Wi-Fi <select id="wifistate"><option value="up">Connected</option><option value="down">Not connected (hidden)</option></select></label>
   <label>Home Assistant <select id="hastate"><option value="up">Connected</option><option value="down">Not connected (hidden)</option></select></label>
+  <label>Outdoor <select id="outmode"><option value="raw">Normal (unit reading)</option><option value="head">Corrected: title</option><option value="badge">Corrected: badge</option><option value="note">Corrected: note under</option></select></label>
   <label><input type="checkbox" id="dark"> Dark</label>
   <label><input type="checkbox" id="pill" checked> Function pill</label>
   <label>Airflow
@@ -76,8 +77,9 @@
   <div class="abs" style="left:102px;top:42px;width:90px;height:32px;text-align:right"><div class="t12" style="color:var(--muted)">Exhaust fan:</div><div class="t14">90%</div></div>
 
   <div id="out" class="abs col">
-    <div class="t10">OUTDOOR TEMP</div>
-    <div class="t22">12.2<span style="font-size:12px"> °C</span></div>
+    <div class="t10" id="outhead">OUTDOOR TEMP</div>
+    <div class="t22" style="display:flex;align-items:center;gap:4px"><span><span id="outval">12.2</span><span style="font-size:12px"> °C</span></span><span id="outbadge" class="hide" style="font-size:10px;line-height:12px;padding:1px 3px;border:1px solid var(--accent);color:var(--accent);border-radius:3px">CORR</span></div>
+    <div id="outnote" class="t10 hide" style="margin-top:-2px">corrected</div>
     <div id="chip" class="chip">Boost active</div>
   </div>
 
@@ -104,6 +106,12 @@
     $('scr').classList.toggle('dark', $('dark').checked);
     $('chip').classList.toggle('hide', !$('pill').checked || $('pilltext').value === 'Normal');   /* normal: no pill, as on the screen */
     $('chip').textContent = $('pilltext').value;
+    const om = $('outmode').value;   /* outdoor correction: 12.2 C unit reading -> 9.2 C corrected (22.9 C indoor) */
+    $('outval').textContent = om === 'raw' ? '12.2' : '9.2';
+    $('outhead').textContent = om === 'head' ? 'OUTDOOR CORRECTED' : 'OUTDOOR TEMP';
+    $('outbadge').classList.toggle('hide', om !== 'badge');
+    $('outnote').classList.toggle('hide', om !== 'note');
+    $('chip').style.height = om === 'note' ? '41px' : '';   /* the note line takes the room: pill 46 -> 41 px */
     const w = $('wifi');
     w.style.display = $('wifistate').value === 'up' ? '' : 'none';
     w.style.stroke = 'var(--accent)';

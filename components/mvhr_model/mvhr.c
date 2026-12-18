@@ -90,6 +90,7 @@ esp_err_t mvhr_add_listener(mvhr_listener_t cb, void *arg)
 }
 
 static volatile int16_t s_outdoor_offset_x10;
+static volatile bool s_outdoor_correction;
 
 esp_err_t mvhr_set_outdoor_offset(int16_t x10)
 {
@@ -107,6 +108,17 @@ void mvhr_get_state(mvhr_state_t *out)
     out->temp_supply_raw_x10 = out->temp_supply_x10;
     out->outdoor_offset_x10 = s_outdoor_offset_x10;
     out->temp_supply_x10 = (int16_t)(out->temp_supply_x10 + s_outdoor_offset_x10);
+    out->temp_outdoor_corrected_x10 =
+        (int16_t)(mvhr_outdoor_correct_x10(out->temp_supply_raw_x10, out->temp_extract_x10) + s_outdoor_offset_x10);
+    out->outdoor_correction = s_outdoor_correction;
+}
+
+void mvhr_set_outdoor_correction(bool on)
+{
+    if (s_outdoor_correction != on) {
+        s_outdoor_correction = on;
+        notify(MVHR_G_STATUS);      /* screen and Home Assistant show the switch and the other value at once */
+    }
 }
 
 /* Run one transaction and fold the reply into the state. Returns the changed groups. */

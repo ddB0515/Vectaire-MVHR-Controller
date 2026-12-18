@@ -227,3 +227,13 @@ const char *mvhr_alarm_text(uint16_t alarms)
     }
     return alarms ? "Unknown alarm" : "None";
 }
+
+int16_t mvhr_outdoor_correct_x10(int16_t outdoor_x10, int16_t indoor_x10)
+{
+    /* (outdoor - k * indoor) / (1 - k) in tenths, k = MVHR_OUTDOOR_CORR_K_PCT %, rounded to the nearest tenth */
+    const int32_t k = MVHR_OUTDOOR_CORR_K_PCT;
+    int32_t num = (int32_t)outdoor_x10 * 100 - k * indoor_x10;
+    int32_t den = 100 - k;
+    int32_t v = num >= 0 ? (num + den / 2) / den : -((-num + den / 2) / den);
+    return (int16_t)(v < INT16_MIN ? INT16_MIN : v > INT16_MAX ? INT16_MAX : v);
+}

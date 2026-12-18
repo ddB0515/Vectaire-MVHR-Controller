@@ -14,6 +14,7 @@
 static lv_obj_t *s_time, *s_date, *s_wifi, *s_ha, *s_ha_glyph, *s_banner, *s_banner_icon, *s_banner_text, *s_body;
 static lv_obj_t *s_rh_in, *s_airflow, *s_airflow_icon, *s_fan_in, *s_fan_out, *s_fan_in_box, *s_fan_out_box, *s_chip, *s_chip_text, *s_speed, *s_pips[3], *s_minus, *s_plus, *s_bypass, *s_bypass_text;
 static ui_temp_t s_t_in, s_t_out;
+static lv_obj_t *s_out_note;   /* "corrected" under the outdoor temperature while the outdoor correction is on */
 static uint16_t s_banner_bit;
 static int s_fan_pending;
 static uint32_t s_fan_pending_ms;
@@ -108,7 +109,10 @@ static void home_refresh(const mvhr_state_t *st)
 
     bool valid = st->online && (st->valid & MVHR_G_STATUS);
     ui_temp_set(&s_t_in, valid, st->temp_extract_x10);
-    ui_temp_set(&s_t_out, valid, st->temp_supply_x10);
+    ui_temp_set(&s_t_out, valid, mvhr_outdoor_shown_x10(st));
+    /* the note takes a line of the column: the function pill gives up the same height (46 -> 41 px) */
+    lv_obj_set_flag(s_out_note, LV_OBJ_FLAG_HIDDEN, !st->outdoor_correction);
+    lv_obj_set_height(s_chip, st->outdoor_correction ? 41 : 46);
     /* like the original panel: a number only within 35..99 %, otherwise "Low" or "High" */
     if (!valid || st->humidity_x10 > MVHR_RH_VALID_MAX_X10) {
         lv_label_set_text(s_rh_in, "-- %");
@@ -290,6 +294,8 @@ void ui_show_home(void)
     lv_obj_set_style_pad_row(out, 3, 0);
     ui_label(out, &lv_font_montserrat_10, COL_MUTED, "OUTDOOR TEMP");
     ui_temp_create(&s_t_out, out, &lv_font_montserrat_22, 6);   /* the unit has no outside humidity sensor */
+    s_out_note = ui_label(out, &lv_font_montserrat_10, COL_MUTED, "corrected");
+    lv_obj_add_flag(s_out_note, LV_OBJ_FLAG_HIDDEN);
 
     /* active function (boost, night mode...) as a tag as wide as the column, in capitals */
     s_chip = ui_box(out);
