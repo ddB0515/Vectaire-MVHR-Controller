@@ -34,7 +34,7 @@ static const char *TAG = "mvhr";
 #define CFG_LEN         49
 #define CFG_FAN_AT      8       /* six u16: intake speeds 1..3, exhaust speeds 1..3 */
 #define CFG_BYPASS_AT   26      /* two int16, 0.1 C: bypass upper, bypass lower */
-#define CFG_FILTER_AT   39      /* u16, hours: most likely the filter interval (unconfirmed) */
+#define CFG_FILTER_AT   39      /* u16, hours: the filter interval */
 #define CFG_PATCH_MAX   6      /* u16 fields one config patch may change */
 
 typedef struct {

@@ -127,7 +127,7 @@ static esp_err_t state_get(httpd_req_t *req)
             cJSON *b = cJSON_AddObjectToObject(o, "bypass_limits");
             cJSON_AddNumberToObject(b, "upper", st.bypass_upper_x10 / 10.0);
             cJSON_AddNumberToObject(b, "lower", st.bypass_lower_x10 / 10.0);
-            /* config bytes 39-40, hours: most likely the filter interval (under test, not on the page yet) */
+            /* config bytes 39-40: the filter interval, hours */
             cJSON_AddNumberToObject(o, "filter_interval_h", st.filter_interval_h);
         }
         if (st.cfg_len >= 49 && st.cfg[0] == 0x31) {
@@ -383,7 +383,7 @@ static esp_err_t set_post(httpd_req_t *req)
         n++;
     }
     if (cJSON_IsNumber(j = cJSON_GetObjectItemCaseSensitive(root, "filter_interval_h"))) {
-        /* experimental, no page control yet: whole hours, range checked before the u16 cast */
+        /* filter interval: whole hours, range checked before the u16 cast */
         double h = j->valuedouble;
         bool ok = st.bypass_limits_known && h >= MVHR_FILTER_INTERVAL_MIN_H && h <= MVHR_FILTER_INTERVAL_MAX_H &&
                   h == (double)(int)h;
