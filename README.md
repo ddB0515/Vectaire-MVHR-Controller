@@ -223,7 +223,7 @@ doesn't resolve `.local` names.
 | Bypass | Summer bypass: auto, or forced on/off. Under the options: the unit's [bypass limits](#bypass-limits) |
 | Clock | Sets the unit's time and date by hand; **Network time** (see [Network time](#network-time)) |
 | Filter | Filter saturation, hours of service, power outages; reset the filter counter after a filter change |
-| Device | Wi-Fi, Home Assistant, dark theme, **dim after**, **dim level** (1, 5, 10, 25 or 50 %), **screen off after**, [**fan speeds**](#fan-speed-settings), **outdoor temp offset** (−10.0 to +10.0 °C in 0.1 steps), [**auto outdoor temp correction**](#auto-outdoor-temp-correction) on/off, firmware version (tap it to see the device password) |
+| Device | Wi-Fi, Home Assistant, dark theme, **dim after**, **dim level** (1, 5, 10, 25 or 50 %), **screen off after**, [**fan speeds**](#fan-speed-settings), **fixed outdoor temp offset** (−10.0 to +10.0 °C in 0.1 steps), [**auto outdoor temp correction**](#auto-outdoor-temp-correction) on/off, firmware version (tap it to see the device password) |
 
 **Alarms** pop up by themselves. A **fire alarm** takes over the whole screen.
 
@@ -245,7 +245,7 @@ to the home screen.
 |---|---|
 | **Overview** | The same picture as the controller's home screen: airflow mode (with icon and colour), indoor temperature and humidity, intake and exhaust fan %, outdoor temperature, and the current function |
 | **Ventilation** | Fan speed, boost state (off / delay / on / overrun), bypass (with what it does now, and the unit's auto-bypass temperature limits once its settings have been read), holiday mode on/off |
-| **Settings** | Humidity setpoint, boost delay, overrun, night mode, outdoor temperature offset, [auto outdoor temp correction](#auto-outdoor-temp-correction) |
+| **Settings** | Humidity setpoint, boost delay, overrun, night mode, fixed outdoor temp offset, [auto outdoor temp correction](#auto-outdoor-temp-correction) |
 | **Fan speed settings** | The installer fan percentages per speed. Shown only once the unit's settings have been read; editable when unlocked, see [Fan speed settings](#fan-speed-settings) |
 | **Bypass limits** | The unit's indoor and outdoor limits for auto bypass. Shown only once the unit's settings have been read; editable when unlocked, see [Bypass limits](#bypass-limits) |
 | **Maintenance** | Filter saturation, reset filter counter, hours of service, the unit's clock (**Set unit clock to this device's time**, and [network time](#network-time)) |
@@ -287,7 +287,7 @@ You need an MQTT broker (for example the Mosquitto add-on) and the MQTT integrat
 | Binary sensors | Problem, fire alarm, frost protection |
 | Button | Reset filter counter |
 
-The **outdoor temperature** sent to Home Assistant includes the **outdoor temperature offset** (Menu › Device, or the
+The **outdoor temperature** sent to Home Assistant includes the **fixed outdoor temp offset** (Menu › Device, or the
 Settings card on the web page): a correction of −10.0 to +10.0 °C in 0.1 steps for a sensor that reads a little high or low.
 The same corrected value is shown on the screen and the web page; the Diagnostics page lists the unit's own reading,
 the offset and the shown value. The offset changes only what is displayed and reported, not what the unit itself uses.
