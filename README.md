@@ -284,7 +284,7 @@ You need an MQTT broker (for example the Mosquitto add-on) and the MQTT integrat
 |---|---|
 | Sensors | Indoor/outdoor temperature, indoor humidity, intake/exhaust fan (%), mode (heat recovery / bypass / intake motor off), boost (off / delay / on / overrun), filter saturation, function, alarm, hours of service, power outages, Wi-Fi signal |
 | Controls | Fan speed (1/2/3), bypass, holiday mode, night mode, humidity setpoint, boost delay, overrun, bypass upper/lower limit (see [Bypass limits](#bypass-limits)), filter interval in days (see [Filter interval](#filter-interval)) |
-| Binary sensors | Problem, fire alarm, frost protection |
+| Binary sensors | Problem (any alarm except fire), Fire alarm, Frost protection, **Filter needs cleaning** (the unit's clean-filters alarm, on until the filter counter is reset: use it to trigger a reminder automation) |
 | Button | Reset filter counter |
 
 The **outdoor temperature** sent to Home Assistant includes the **outdoor temperature offset** (Menu › Device, or the

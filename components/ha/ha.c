@@ -77,6 +77,9 @@ static const entity_t s_entities[] = {
     {.kind = E_BINARY, .obj = "problem", .name = "Problem", .device_class = "problem"},
     {.kind = E_BINARY, .obj = "fire", .name = "Fire alarm", .device_class = "safety"},
     {.kind = E_BINARY, .obj = "frost", .name = "Frost protection", .device_class = "cold"},
+    /* the unit's clean-filters alarm on its own, for automations (on until the filter counter is reset) */
+    {.kind = E_BINARY, .obj = "filter_due", .name = "Filter needs cleaning", .device_class = "problem",
+     .icon = "mdi:air-filter"},
     /* installer settings: auto bypass when indoor is above the upper and outdoor above the lower limit.
        Each change rewrites the unit's stored config block, so not for automations that change them often. */
     {.kind = E_NUMBER, .obj = "bypass_upper", .name = "Bypass upper limit (indoor)", .device_class = "temperature",
@@ -273,6 +276,7 @@ static void publish_state(void)
     cJSON_AddStringToObject(o, "problem", on_off(st.alarms & ~MVHR_ALARM_FIRE));
     cJSON_AddStringToObject(o, "fire", on_off(st.alarms & MVHR_ALARM_FIRE));
     cJSON_AddStringToObject(o, "frost", on_off(st.frost));
+    cJSON_AddStringToObject(o, "filter_due", on_off(st.alarms & MVHR_ALARM_CLEAN_FILTERS));
     net_status_t n;
     net_get_status(&n);
     cJSON_AddNumberToObject(o, "rssi", n.rssi);
