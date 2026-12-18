@@ -22,7 +22,7 @@
   .abs { position: absolute; }
   .col { display: flex; flex-direction: column; align-items: center; }
   #in { left: 32px; top: 93px; width: 140px; gap: 2px; }          /* body y 49 + 33 */
-  #out { left: 200px; top: 59px; width: 110px; height: 90px; padding-left: 8px; gap: 3px;
+  #out { left: 200px; top: 59px; width: 110px; min-height: 90px; padding-left: 8px; gap: 3px; justify-content: center;
          border-left: 1px solid var(--line); box-sizing: content-box; }   /* body y 49 + 10 */
   .t28 { font-size: 28px; line-height: 32px; }
   .t20 { font-size: 20px; line-height: 23px; }
@@ -38,6 +38,7 @@
   /* alarm banner (ui_home.c): 26 px strip at y 36, the body moves from y 49 to 62, the fan readings give way */
   #scr.alarm .body { transform: translateY(13px); }
   #scr.alarm .fanbox { display: none; }
+  #banner.hide { display:none; }
   #banner { left:0; top:36px; width:320px; height:26px; background:var(--warnbg); color:var(--warntext); display:flex; align-items:center; font-size:12px; }
   /* alarm notice (ui_alarm.c): 52 px header, centred text, bottom buttons */
   #notice { inset:0; background:var(--bg); }
@@ -49,7 +50,7 @@
   <label>Wi-Fi <select id="wifistate"><option value="up">Connected</option><option value="down">Not connected (hidden)</option></select></label>
   <label>Home Assistant <select id="hastate"><option value="up">Connected</option><option value="down">Not connected (hidden)</option></select></label>
   <label>Outdoor <select id="outmode"><option value="raw">Normal (unit reading)</option><option value="head">Corrected: title</option><option value="badge">Corrected: badge</option><option value="note">Corrected: note under</option></select></label>
-  <label>Alarm <select id="alarm"><option value="none">None</option><option value="banner">Clean the filters: banner</option><option value="notice">Clean the filters: notice screen</option></select></label>
+  <label>Filters need cleaning <select id="alarm"><option value="none">No</option><option value="banner">Yes: home screen (banner + top-bar icon)</option><option value="notice">Yes: notice screen (pops up once)</option></select></label>
   <label><input type="checkbox" id="dark"> Dark</label>
   <label><input type="checkbox" id="pill" checked> Function pill</label>
   <label>Airflow

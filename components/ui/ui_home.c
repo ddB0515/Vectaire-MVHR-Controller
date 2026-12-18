@@ -283,7 +283,10 @@ void ui_show_home(void)
     s_rh_in = ui_label(rh, &lv_font_montserrat_18, COL_TEXT, "-- %");
 
     lv_obj_t *out = ui_box(s_body);
-    lv_obj_set_size(out, 118, 90);
+    /* at least 90 px (contents centred, as in the preview); grows downwards when the "corrected" note adds a line, so
+       nothing is clipped off the top (the body below the column leaves room: 10 + about 100 < 118 px) */
+    lv_obj_set_size(out, 118, LV_SIZE_CONTENT);
+    lv_obj_set_style_min_height(out, 90, 0);
     lv_obj_set_pos(out, 200, 10);     /* 59 px from the top of the screen (body starts at 49) */
     lv_obj_set_style_border_side(out, LV_BORDER_SIDE_LEFT, 0);
     lv_obj_set_style_border_width(out, 1, 0);
