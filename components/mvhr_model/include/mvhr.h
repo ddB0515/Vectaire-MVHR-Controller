@@ -106,6 +106,9 @@ typedef struct {
     bool bypass_limits_known;   /* the two below decodable from this config layout (read only, installer screen 31) */
     int16_t bypass_upper_x10;   /* config bytes 26-27: auto bypass above this indoor temperature, 0.1 C */
     int16_t bypass_lower_x10;   /* config bytes 28-29: ... and only while outdoor is above this, 0.1 C */
+    uint16_t filter_interval_h; /* config bytes 39-40, valid with bypass_limits_known. Not on any panel screen; most
+                                   likely the hours until filter saturation reaches 100 % (4320 = 180 days on the
+                                   real unit, which matches how fast the % rises). Under test, unconfirmed. */
 } mvhr_state_t;
 
 typedef void (*mvhr_listener_t)(uint32_t changed, void *arg);
@@ -145,6 +148,10 @@ esp_err_t mvhr_set_fan_duties(const uint16_t pct_x10[6], uint8_t mask);
 #define MVHR_BYPASS_LIMIT_MIN_X10   100
 #define MVHR_BYPASS_LIMIT_MAX_X10   400
 esp_err_t mvhr_set_bypass_limits(int16_t upper_x10, int16_t lower_x10);
+/* Config bytes 39-40 (see filter_interval_h), read-patch-write like the bypass limits. Experimental. */
+#define MVHR_FILTER_INTERVAL_MIN_H  720     /* 30 days */
+#define MVHR_FILTER_INTERVAL_MAX_H  8760    /* a year */
+esp_err_t mvhr_set_filter_interval(uint16_t hours);
 esp_err_t mvhr_set_night_inhibition(bool enabled, uint16_t start_min, uint16_t end_min);
 esp_err_t mvhr_set_time(uint8_t hour, uint8_t minute);
 esp_err_t mvhr_set_date(uint8_t day, uint8_t month, uint16_t year);

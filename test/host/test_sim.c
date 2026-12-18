@@ -133,6 +133,19 @@ int main(void)
     CHECK(xfer(MVHR_CMD_CONFIG_WRITE, cfg, sizeof(cfg), 0) == 0);
     CHECK(xfer(MVHR_CMD_CONFIG_READ, NULL, 0, 0) == 49);
     CHECK(st.bypass_upper_x10 == 250 && st.bypass_lower_x10 == 165);
+
+    /* filter interval: only bytes 39..40 change (4320 -> 720 h) */
+    CHECK(st.filter_interval_h == 4320);
+    uint8_t before[49];
+    memcpy(before, st.cfg, sizeof(before));
+    memcpy(cfg, st.cfg, sizeof(cfg));
+    cfg[39] = 720 >> 8;
+    cfg[40] = 720 & 0xFF;
+    CHECK(xfer(MVHR_CMD_CONFIG_WRITE, cfg, sizeof(cfg), 0) == 0);
+    CHECK(xfer(MVHR_CMD_CONFIG_READ, NULL, 0, 0) == 49);
+    CHECK(st.filter_interval_h == 720);
+    CHECK(!memcmp(st.cfg, before, 39) && !memcmp(&st.cfg[41], &before[41], 49 - 41));
+    CHECK(st.bypass_upper_x10 == 250 && st.bypass_lower_x10 == 165);
     CHECK(((st.cfg[10] << 8) | st.cfg[11]) == 550 * 4096 / 1000);   /* the fan change is still there */
     CHECK(st.night_enabled && st.night_start_min == 23 * 60);
 

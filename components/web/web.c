@@ -127,6 +127,8 @@ static esp_err_t state_get(httpd_req_t *req)
             cJSON *b = cJSON_AddObjectToObject(o, "bypass_limits");
             cJSON_AddNumberToObject(b, "upper", st.bypass_upper_x10 / 10.0);
             cJSON_AddNumberToObject(b, "lower", st.bypass_lower_x10 / 10.0);
+            /* config bytes 39-40, hours: most likely the filter interval (under test, not on the page yet) */
+            cJSON_AddNumberToObject(o, "filter_interval_h", st.filter_interval_h);
         }
         if (st.cfg_len >= 49 && st.cfg[0] == 0x31) {
             /* installer fan settings, read only: PWM 0..4095 -> % with one decimal (see ui_settings.c) */
@@ -378,6 +380,14 @@ static esp_err_t set_post(httpd_req_t *req)
                             lo >= MVHR_BYPASS_LIMIT_MIN_X10 && lo <= MVHR_BYPASS_LIMIT_MAX_X10;
             err |= in_range ? mvhr_set_bypass_limits((int16_t)up, (int16_t)lo) : ESP_ERR_INVALID_ARG;
         }
+        n++;
+    }
+    if (cJSON_IsNumber(j = cJSON_GetObjectItemCaseSensitive(root, "filter_interval_h"))) {
+        /* experimental, no page control yet: whole hours, range checked before the u16 cast */
+        double h = j->valuedouble;
+        bool ok = st.bypass_limits_known && h >= MVHR_FILTER_INTERVAL_MIN_H && h <= MVHR_FILTER_INTERVAL_MAX_H &&
+                  h == (double)(int)h;
+        err |= ok ? mvhr_set_filter_interval((uint16_t)h) : ESP_ERR_INVALID_ARG;
         n++;
     }
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "reset_filter"))) {

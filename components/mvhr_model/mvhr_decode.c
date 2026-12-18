@@ -57,6 +57,7 @@ static uint32_t decode_config(mvhr_state_t *st, const uint8_t *d, uint8_t len)
     if (st->bypass_limits_known) {
         st->bypass_upper_x10 = (int16_t)be16(&d[26]);
         st->bypass_lower_x10 = (int16_t)be16(&d[28]);
+        st->filter_interval_h = len >= 41 ? be16(&d[39]) : 0;
     }
     return MVHR_G_VERSION;
 }

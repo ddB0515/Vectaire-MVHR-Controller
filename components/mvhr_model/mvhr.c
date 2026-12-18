@@ -34,7 +34,8 @@ static const char *TAG = "mvhr";
 #define CFG_LEN         49
 #define CFG_FAN_AT      8       /* six u16: intake speeds 1..3, exhaust speeds 1..3 */
 #define CFG_BYPASS_AT   26      /* two int16, 0.1 C: bypass upper, bypass lower */
-#define CFG_PATCH_MAX   6       /* u16 fields one config patch may change */
+#define CFG_FILTER_AT   39      /* u16, hours: most likely the filter interval (unconfirmed) */
+#define CFG_PATCH_MAX   6      /* u16 fields one config patch may change */
 
 typedef struct {
     uint8_t cmd;
@@ -449,6 +450,22 @@ esp_err_t mvhr_set_bypass_limits(int16_t upper_x10, int16_t lower_x10)
         f[1] = (uint8_t)((uint16_t)v[i] >> 8);
         f[2] = (uint8_t)((uint16_t)v[i] & 0xFF);
     }
+    return queue_patch(&c);
+}
+
+esp_err_t mvhr_set_filter_interval(uint16_t hours)
+{
+    ESP_RETURN_ON_FALSE(hours >= MVHR_FILTER_INTERVAL_MIN_H && hours <= MVHR_FILTER_INTERVAL_MAX_H,
+                        ESP_ERR_INVALID_ARG, TAG, "filter interval 720..8760 h");
+    mvhr_state_t st;
+    mvhr_get_state(&st);
+    ESP_RETURN_ON_FALSE(st.bypass_limits_known && st.cfg_len >= CFG_LEN, ESP_ERR_INVALID_STATE, TAG,
+                        "unit config layout unknown");
+    mvhr_cmd_t c = {.cmd = MVHR_CMD_CONFIG_WRITE, .cfg_patch = true, .what = "filter interval"};
+    c.data[0] = 1;
+    c.data[1] = CFG_FILTER_AT;
+    c.data[2] = hours >> 8;
+    c.data[3] = hours & 0xFF;
     return queue_patch(&c);
 }
 
