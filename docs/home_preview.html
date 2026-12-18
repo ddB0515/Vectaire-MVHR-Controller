@@ -14,8 +14,10 @@
   .ctl { margin-bottom: 12px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 14px; }
   .ctl label { background: #fff; padding: 4px 8px; border-radius: 4px; }
   #scr { position: relative; width: 320px; height: 240px; overflow: hidden; font-family: Montserrat, "Segoe UI", system-ui, sans-serif;
-         --bg:#fff; --panel:#f3f6f8; --line:#dfe5ea; --border:#c9d3db; --house:#9aa7b1; --text:#1d2730; --muted:#5f6b75; --accent:#1e78c8; --hot:#d2552b; --ok:#2e7d32; }
-  #scr.dark { --bg:#11181f; --panel:#1a232c; --line:#2b3640; --border:#3a4753; --house:#5a6a77; --text:#e4eaef; --muted:#93a1ad; --accent:#2f86d2; --hot:#f07a50; --ok:#4cc38a; }
+         --bg:#fff; --panel:#f3f6f8; --line:#dfe5ea; --border:#c9d3db; --house:#9aa7b1; --text:#1d2730; --muted:#5f6b75; --accent:#1e78c8; --hot:#d2552b; --ok:#2e7d32;
+         --warn:#b45309; --warnbg:#fff1dc; --warnline:#e8a33d; --warntext:#8a3f00; }
+  #scr.dark { --bg:#11181f; --panel:#1a232c; --line:#2b3640; --border:#3a4753; --house:#5a6a77; --text:#e4eaef; --muted:#93a1ad; --accent:#2f86d2; --hot:#f07a50; --ok:#4cc38a;
+         --warn:#f0a040; --warnbg:#3a2a14; --warnline:#8a5a14; --warntext:#ffb35c; }
   #scr { background: var(--bg); color: var(--text); }
   .abs { position: absolute; }
   .col { display: flex; flex-direction: column; align-items: center; }
@@ -33,6 +35,12 @@
   .btn { position: absolute; top: 7px; height: 46px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
          display: flex; align-items: center; justify-content: center; box-sizing: border-box; font-size: 18px; }
   .hide { display: none; }
+  /* alarm banner (ui_home.c): 26 px strip at y 36, the body moves from y 49 to 62, the fan readings give way */
+  #scr.alarm .body { transform: translateY(13px); }
+  #scr.alarm .fanbox { display: none; }
+  #banner { left:0; top:36px; width:320px; height:26px; background:var(--warnbg); color:var(--warntext); display:flex; align-items:center; font-size:12px; }
+  /* alarm notice (ui_alarm.c): 52 px header, centred text, bottom buttons */
+  #notice { inset:0; background:var(--bg); }
   .b { font-weight: 700; }
 </style>
 </head>
@@ -41,6 +49,7 @@
   <label>Wi-Fi <select id="wifistate"><option value="up">Connected</option><option value="down">Not connected (hidden)</option></select></label>
   <label>Home Assistant <select id="hastate"><option value="up">Connected</option><option value="down">Not connected (hidden)</option></select></label>
   <label>Outdoor <select id="outmode"><option value="raw">Normal (unit reading)</option><option value="head">Corrected: title</option><option value="badge">Corrected: badge</option><option value="note">Corrected: note under</option></select></label>
+  <label>Alarm <select id="alarm"><option value="none">None</option><option value="banner">Clean the filters: banner</option><option value="notice">Clean the filters: notice screen</option></select></label>
   <label><input type="checkbox" id="dark"> Dark</label>
   <label><input type="checkbox" id="pill" checked> Function pill</label>
   <label>Airflow
@@ -53,16 +62,16 @@
   <div class="abs" style="left:10px;top:9px;display:flex;align-items:flex-end;gap:10px">
     <span style="font-size:18px;line-height:22px">08:12</span><span class="t12" style="color:var(--muted);padding-bottom:2px">Thu 5 Nov</span>
   </div>
-  <svg id="ha" class="abs" style="left:224px;top:9px" width="18" height="18" viewBox="0 0 24 24"><path fill="#18bcf2" stroke="none" d="M10.9 2.2Q12 1.2 13.1 2.2L22.2 11.2Q23.4 12.5 23.4 14.2L23.4 21Q23.4 22.6 21.8 22.6L2.2 22.6Q.6 22.6 .6 21L.6 14.2Q.6 12.5 1.8 11.2Z"/><g fill="#f2f4f9" stroke="#f2f4f9" stroke-width="1.7" stroke-linecap="butt"><path d="M12 8.3V22.6"/><path d="M12.4 19.6L17.7 14.3"/><path d="M11.3 22.6L6.2 17.5"/><circle cx="12" cy="8.3" r="2" stroke="none"/><circle cx="17.7" cy="14.3" r="2" stroke="none"/><circle cx="6.2" cy="17.5" r="2" stroke="none"/></g></svg><svg id="wifi" class="abs" style="left:250px;top:9px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.13" stroke-linecap="round" stroke-linejoin="round"></svg>
+  <svg id="ha" class="abs" style="left:224px;top:9px" width="18" height="18" viewBox="0 0 24 24"><path fill="#18bcf2" stroke="none" d="M10.9 2.2Q12 1.2 13.1 2.2L22.2 11.2Q23.4 12.5 23.4 14.2L23.4 21Q23.4 22.6 21.8 22.6L2.2 22.6Q.6 22.6 .6 21L.6 14.2Q.6 12.5 1.8 11.2Z"/><g fill="#f2f4f9" stroke="#f2f4f9" stroke-width="1.7" stroke-linecap="butt"><path d="M12 8.3V22.6"/><path d="M12.4 19.6L17.7 14.3"/><path d="M11.3 22.6L6.2 17.5"/><circle cx="12" cy="8.3" r="2" stroke="none"/><circle cx="17.7" cy="14.3" r="2" stroke="none"/><circle cx="6.2" cy="17.5" r="2" stroke="none"/></g></svg><svg id="filtericon" class="abs hide" style="left:198px;top:9px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2.13" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v2.2a2 2 0 0 1 -.6 1.4l-4.4 4.4v7l-6 2v-8.5l-4.5-4.9a2 2 0 0 1 -.5-1.3z"/></svg><svg id="wifi" class="abs" style="left:250px;top:9px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.13" stroke-linecap="round" stroke-linejoin="round"></svg>
   <div class="abs" style="left:276px;top:0;width:44px;height:36px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center">&#9881;</div>
   <div class="abs" style="left:0;top:35px;width:320px;height:1px;background:var(--line)"></div>
 
   <!-- house (body at y 49) -->
-  <svg class="abs" style="left:0;top:49px" width="320" height="118" fill="none" stroke="var(--house)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <svg class="abs body" style="left:0;top:49px" width="320" height="118" fill="none" stroke="var(--house)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
     <polyline points="12,50 102,8 192,50"/><polyline points="32,41 32,114 172,114 172,41"/>
   </svg>
 
-  <div id="in" class="abs" style="left:32px;top:68px;width:140px;height:92px;padding-top:9px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;align-items:center">
+  <div id="in" class="abs body" style="left:32px;top:68px;width:140px;height:92px;padding-top:9px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;align-items:center">
     <div class="col" style="gap:1px">
       <svg id="flowicon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
       <div id="airflow" class="t14" style="color:var(--muted)">Heat recovery</div>
@@ -73,15 +82,17 @@
     </div>
   </div>
 
-  <div class="abs" style="left:8px;top:42px;width:90px;height:32px"><div class="t12" style="color:var(--muted)">Intake fan:</div><div class="t14">86%</div></div>
-  <div class="abs" style="left:102px;top:42px;width:90px;height:32px;text-align:right"><div class="t12" style="color:var(--muted)">Exhaust fan:</div><div class="t14">90%</div></div>
+  <div class="abs fanbox" style="left:8px;top:42px;width:90px;height:32px"><div class="t12" style="color:var(--muted)">Intake fan:</div><div class="t14">86%</div></div>
+  <div class="abs fanbox" style="left:102px;top:42px;width:90px;height:32px;text-align:right"><div class="t12" style="color:var(--muted)">Exhaust fan:</div><div class="t14">90%</div></div>
 
-  <div id="out" class="abs col">
+  <div id="out" class="abs col body">
     <div class="t10" id="outhead">OUTDOOR TEMP</div>
     <div class="t22" style="display:flex;align-items:center;gap:4px"><span><span id="outval">12.2</span><span style="font-size:12px"> °C</span></span><span id="outbadge" class="hide" style="font-size:10px;line-height:12px;padding:1px 3px;border:1px solid var(--accent);color:var(--accent);border-radius:3px">CORR</span></div>
     <div id="outnote" class="t10 hide" style="margin-top:-2px">corrected</div>
     <div id="chip" class="chip">Boost active</div>
   </div>
+
+  <div id="banner" class="abs hide"><span style="margin-left:10px;display:flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg></span><span style="margin-left:6px">Clean the filters</span><span style="margin-left:auto;margin-right:10px">&#8250;</span></div>
 
   <!-- footer -->
   <div class="abs" style="left:0;top:180px;width:320px;height:60px;background:var(--panel);border-top:1px solid var(--line);box-sizing:border-box">
@@ -98,6 +109,19 @@
     <div class="btn" style="left:240px;width:72px;flex-direction:column;gap:1px">
       <span style="color:var(--accent);font-size:20px;line-height:22px">&#8644;</span><span style="font-size:10px">Auto</span></div>
   </div>
+
+  <div id="notice" class="abs hide">
+    <div class="abs" style="left:0;top:0;width:320px;height:52px;background:var(--warnbg);border-bottom:2px solid var(--warnline);box-sizing:border-box;display:flex;align-items:center">
+      <span style="margin-left:12px;display:flex"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.7-.7-2.3z"/></svg></span><span style="margin-left:10px;font-size:18px;color:var(--warntext)">Maintenance notice</span></div>
+    <div class="abs col" style="left:12px;top:56px;width:296px;height:124px;justify-content:center;gap:8px;text-align:center">
+      <div style="font-size:16px;line-height:19px">Clean the filters</div>
+      <div class="t12" style="color:var(--muted)">Filter saturation has reached its limit. After cleaning, reset the counter in Menu &gt; Filter.</div>
+    </div>
+    <div class="abs" style="left:0;top:182px;width:320px;height:58px;background:var(--panel);border-top:1px solid var(--line);box-sizing:border-box">
+      <div class="btn" style="left:8px;width:148px;font-size:16px">Hide</div>
+      <div class="btn" style="left:164px;width:148px;font-size:16px;background:var(--accent);border-color:var(--accent);color:#fff">Go to Filter</div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -106,6 +130,11 @@
     $('scr').classList.toggle('dark', $('dark').checked);
     $('chip').classList.toggle('hide', !$('pill').checked || $('pilltext').value === 'Normal');   /* normal: no pill, as on the screen */
     $('chip').textContent = $('pilltext').value;
+    const al = $('alarm').value;
+    $('scr').classList.toggle('alarm', al === 'banner');
+    $('banner').classList.toggle('hide', al !== 'banner');
+    $('filtericon').classList.toggle('hide', al !== 'banner');   /* header icon while the clean-filters alarm is on */
+    $('notice').classList.toggle('hide', al !== 'notice');
     const om = $('outmode').value;   /* outdoor correction: 12.2 C unit reading -> 9.2 C corrected (22.9 C indoor) */
     $('outval').textContent = om === 'raw' ? '12.2' : '9.2';
     $('outhead').textContent = om === 'head' ? 'OUTDOOR CORRECTED' : 'OUTDOOR TEMP';
