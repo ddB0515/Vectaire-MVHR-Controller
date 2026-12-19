@@ -43,6 +43,7 @@ DEFAULT = {
     'fans': {'in': [30.0, 50.0, 80.0], 'out': [28.5, 48.0, 78.0], 'stall': 20.0, 'holiday': 50.0},
     'night': {'on': True, 'start': 1320, 'end': 360},
     'bypass_limits': {'upper': 24.0, 'lower': 12.0},
+    'filter_interval_h': 4320,
     'filter': 1, 'hours': 4321, 'outages': 2,
     'device': {'name': 'Vectaire MVHR', 'id': 'a1b2c3', 'fw': '0.0-preview', 'hw': 'esp32c5 (display)',
                'ssid': 'HomeWiFi', 'wifi_trial': False, 'wifi_change': '', 'ip': '192.168.1.50', 'rssi': -58,

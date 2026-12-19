@@ -37,12 +37,13 @@ without a screen, and you can also use it from a phone or a computer:
 8. [Network time](#network-time)
 9. [Fan speed settings](#fan-speed-settings)
 10. [Bypass limits](#bypass-limits)
-11. [Not built yet](#not-built-yet)
-12. [Device password](#device-password)
-13. [Button and status LED](#button-and-status-led)
-14. [Troubleshooting](#troubleshooting)
-15. [Project layout](#project-layout)
-16. [Building, flashing and updating: `idf.sh` and `ota.sh`](#building-flashing-and-updating-idfsh-and-otash)
+11. [Filter interval](#filter-interval)
+12. [Not built yet](#not-built-yet)
+13. [Device password](#device-password)
+14. [Button and status LED](#button-and-status-led)
+15. [Troubleshooting](#troubleshooting)
+16. [Project layout](#project-layout)
+17. [Building, flashing and updating: `idf.sh` and `ota.sh`](#building-flashing-and-updating-idfsh-and-otash)
 
 ---
 
@@ -209,7 +210,8 @@ doesn't resolve `.local` names.
 - fan speed (1–3), with − and + buttons, and the bypass button,
 - the time and date,
 - a Wi-Fi icon (only while connected) and the Home Assistant logo (only while connected),
-- an alarm banner when there is an alarm.
+- an alarm banner when there is an alarm (tap it for details); while the unit asks for the filters to be cleaned or replaced,
+  also an orange filter icon in the top bar until the filter counter is reset.
 
 **Menu**:
 
@@ -221,7 +223,7 @@ doesn't resolve `.local` names.
 | Timers | Boost delay and overrun |
 | Bypass | Summer bypass: auto, or forced on/off. Under the options: the unit's [bypass limits](#bypass-limits) |
 | Clock | Sets the unit's time and date by hand; **Network time** (see [Network time](#network-time)) |
-| Filter | Filter saturation, hours of service, power outages; reset the filter counter after a filter change |
+| Filter | Filter saturation, the [filter interval](#filter-interval) (tap to change), hours of service, power outages; reset the filter counter after a filter change |
 | Device | Wi-Fi, Home Assistant, dark theme, **dim after**, **dim level** (1, 5, 10, 25 or 50 %), **screen off after**, [**fan speeds**](#fan-speed-settings), **outdoor temp offset** (−10.0 to +10.0 °C in 0.1 steps), firmware version (tap it to see the device password) |
 
 **Alarms** pop up by themselves. A **fire alarm** takes over the whole screen.
@@ -247,7 +249,7 @@ to the home screen.
 | **Settings** | Humidity setpoint, boost delay, overrun, night mode, outdoor temperature offset |
 | **Fan speed settings** | The installer fan percentages per speed. Shown only once the unit's settings have been read; editable when unlocked, see [Fan speed settings](#fan-speed-settings) |
 | **Bypass limits** | The unit's indoor and outdoor limits for auto bypass. Shown only once the unit's settings have been read; editable when unlocked, see [Bypass limits](#bypass-limits) |
-| **Maintenance** | Filter saturation, reset filter counter, hours of service, the unit's clock (**Set unit clock to this device's time**, and [network time](#network-time)) |
+| **Maintenance** | Filter saturation, reset filter counter, [filter interval](#filter-interval) (editable when unlocked), hours of service, the unit's clock (**Set unit clock to this device's time**, and [network time](#network-time)) |
 | **Device** | Firmware, unit firmware, Wi-Fi, Home Assistant status, uptime; **Change Wi-Fi network** (scan, pick, password). The new network is tried first and kept only if it connects within 45 s, otherwise the controller goes back to the old one; **Change device password** (see [Device password](#device-password)) |
 | **Changes** (at the bottom) | Unlock with the [device password](#device-password) to make changes; the password stays only in that browser tab |
 
@@ -281,8 +283,8 @@ You need an MQTT broker (for example the Mosquitto add-on) and the MQTT integrat
 | Type | Entities |
 |---|---|
 | Sensors | Indoor/outdoor temperature, indoor humidity, intake/exhaust fan (%), mode (heat recovery / bypass / intake motor off), boost (off / delay / on / overrun), filter saturation, function, alarm, hours of service, power outages, Wi-Fi signal |
-| Controls | Fan speed (1/2/3), bypass, holiday mode, night mode, humidity setpoint, boost delay, overrun, bypass upper/lower limit (see [Bypass limits](#bypass-limits)) |
-| Binary sensors | Problem, fire alarm, frost protection |
+| Controls | Fan speed (1/2/3), bypass, holiday mode, night mode, humidity setpoint, boost delay, overrun, bypass upper/lower limit (see [Bypass limits](#bypass-limits)), filter interval in days (see [Filter interval](#filter-interval)) |
+| Binary sensors | Problem (any alarm except fire), Fire alarm, Frost protection, **Filter needs cleaning or replacing** (the unit's "Clean or replace the filters" alarm, on until the filter counter is reset: use it to trigger a reminder automation) |
 | Button | Reset filter counter |
 
 The **outdoor temperature** sent to Home Assistant includes the **outdoor temperature offset** (Menu › Device, or the
@@ -401,6 +403,33 @@ automation that runs often. Setting the same value from Home Assistant writes no
 The limits are compared with the unit's own outdoor reading, without the
 [outdoor temperature offset](#web-page) the controller adds for display.
 
+## Filter interval
+
+The unit asks for the filters to be cleaned or replaced when **filter saturation** reaches 100 %. It works the % out
+from the time since the last filter reset divided by the **filter interval**, an installer setting stored in the unit
+(bytes 39–40 of the 49-byte settings block, in hours). The original panel has no screen for it, so it stays at
+whatever the unit was commissioned with; on the unit this was found on it was 4320 h, **180 days**.
+
+**How it was confirmed** (main-unit firmware 1.3, December 2026): the 4320 matched how fast the % rose (about 3.9 %
+a week). After a filter reset the interval was set to 48 h for a short test: the % jumped straight from 0 to 2 %
+(1.3 h ÷ 48 h) and kept rising about 1 % every half hour. Setting 4320 back returned it to 0 % at once. So a change
+takes effect immediately and rescales the current %, in both directions; nothing is lost.
+
+| Where | What |
+|---|---|
+| **Screen** | Menu › Filter › **Filter interval** row, tap to change in 5-day steps |
+| **Web page** | Maintenance card, **Filter interval** (editable when unlocked) |
+| **Home Assistant** | Config number entity *Filter interval*, in days |
+
+30–365 days. The controller writes it with the same read, patch, write and read-back as the
+[bypass limits](#bypass-limits) (bytes 39–40 only), and only when the unit's settings block has the known layout.
+Setting the same value again writes nothing. As with the other installer settings, don't change it from an automation
+that runs often.
+
+When the filter counter is reset (screen, web page or the Home Assistant button), the alarm clears at once and the
+controller shows 0 % straight away. The unit itself keeps reporting the old % for up to a minute, until it next works
+it out, so the controller re-reads the counters every few seconds until the unit agrees.
+
 ## Not built yet
 
 - **Daylight saving without a network:** the controller does not change the clock by itself on the changeover dates.
@@ -452,7 +481,7 @@ MQTT settings are kept in both cases.
 | Setup hotspot open | blue | blinks once a second |
 | Unit not responding | red | double flash every 2 s |
 | Connecting to Wi-Fi | yellow | short flash every 2 s |
-| Other alarm (e.g. clean filters) | orange | on, short gap every 2 s |
+| Other alarm (e.g. clean or replace the filters) | orange | on, short gap every 2 s |
 | All fine | green | on |
 
 ## Troubleshooting

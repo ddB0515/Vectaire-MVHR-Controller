@@ -583,7 +583,7 @@ static void show_zones(void)
 
 /* ---------------------------------------------------------------- counters / filter */
 
-static lv_obj_t *s_filter_pct, *s_filter_bar, *s_filter_hint, *s_hours, *s_outages;
+static lv_obj_t *s_filter_pct, *s_filter_bar, *s_filter_hint, *s_hours, *s_outages, *s_filter_days;
 
 static void counters_refresh(const mvhr_state_t *st)
 {
@@ -598,6 +598,32 @@ static void counters_refresh(const mvhr_state_t *st)
     lv_label_set_text(s_filter_hint, due ? "Clean or replace the filters, then reset." : "Filters are fine.");
     lv_label_set_text_fmt(s_hours, "%lu h", (unsigned long)st->hours);
     lv_label_set_text_fmt(s_outages, "%lu", (unsigned long)st->power_outages);
+    if (st->bypass_limits_known) {
+        lv_label_set_text_fmt(s_filter_days, "%u days " LV_SYMBOL_RIGHT, (st->filter_interval_h + 12) / 24);
+    } else {
+        lv_label_set_text(s_filter_days, "-");
+    }
+}
+
+static void set_filter_days(int days)
+{
+    mvhr_state_t st;
+    mvhr_get_state(&st);
+    if (st.bypass_limits_known && (st.filter_interval_h + 12) / 24 != days) {
+        mvhr_set_filter_interval((uint16_t)(days * 24));
+    }
+}
+
+static void filter_days_cb(lv_event_t *e)
+{
+    mvhr_state_t st;
+    mvhr_get_state(&st);
+    if (!st.bypass_limits_known) {
+        return;
+    }
+    ui_edit_value("Filter interval", "Days from a filter reset to 100 %", (st.filter_interval_h + 12) / 24,
+                  MVHR_FILTER_INTERVAL_MIN_H / 24, MVHR_FILTER_INTERVAL_MAX_H / 24, 5, "%d days", set_filter_days,
+                  ui_show_counters);
 }
 
 static void do_reset_filter(void)
@@ -608,7 +634,7 @@ static void do_reset_filter(void)
 
 static void reset_cb(lv_event_t *e)
 {
-    ui_confirm("Reset filter", "Reset the filter saturation counter to 0 %?\nDo this after cleaning the filters.",
+    ui_confirm("Reset filter", "Reset the filter saturation counter to 0 %?\nDo this after cleaning or replacing the filters.",
                "Reset", do_reset_filter, ui_show_counters);
 }
 
@@ -641,9 +667,16 @@ void ui_show_counters(void)
     lv_obj_set_style_bg_color(s_filter_bar, COL_LINE, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_filter_bar, LV_OPA_COVER, LV_PART_MAIN);
     s_filter_hint = ui_label(scr, &lv_font_montserrat_12, COL_WARN_TEXT, "");
-    lv_obj_set_pos(s_filter_hint, 12, TITLE_H + 52);
-    s_hours = kv_row(scr, TITLE_H + 82, "Hours of service");
-    s_outages = kv_row(scr, TITLE_H + 108, "Power outages");
+    lv_obj_set_pos(s_filter_hint, 12, TITLE_H + 50);
+    /* the interval is stored in the unit (installer config bytes 39-40); tap the row to change it */
+    s_filter_days = kv_row(scr, TITLE_H + 74, "Filter interval");
+    lv_obj_t *hit = ui_box(scr);
+    lv_obj_set_pos(hit, 0, TITLE_H + 68);
+    lv_obj_set_size(hit, SCR_W, 28);
+    lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(hit, filter_days_cb, LV_EVENT_CLICKED, NULL);
+    s_hours = kv_row(scr, TITLE_H + 100, "Hours of service");
+    s_outages = kv_row(scr, TITLE_H + 124, "Power outages");
     lv_obj_t *row = ui_bottom_buttons(scr, "Back", back_to_menu_cb, "Reset filter...", reset_cb, COL_WARN);
     (void)row;
     ui_load(scr, SCR_SUB, counters_refresh);

@@ -30,11 +30,14 @@ static const char *TAG = "mvhr";
 #define PERIOD_VERSION      600000
 #define PERIOD_FIRE         2000
 #define PERIOD_OFFLINE_LOG  30000   /* bus statistics while the unit doesn't answer */
+#define PERIOD_FILTER_HOLD  5000    /* counters re-read while waiting for the unit to show a filter reset */
+#define FILTER_HOLD_MAX     120000  /* give up waiting after this */
 
 #define CFG_LEN         49
 #define CFG_FAN_AT      8       /* six u16: intake speeds 1..3, exhaust speeds 1..3 */
 #define CFG_BYPASS_AT   26      /* two int16, 0.1 C: bypass upper, bypass lower */
-#define CFG_PATCH_MAX   6       /* u16 fields one config patch may change */
+#define CFG_FILTER_AT   39      /* u16, hours: the filter interval */
+#define CFG_PATCH_MAX   6      /* u16 fields one config patch may change */
 
 typedef struct {
     uint8_t cmd;
@@ -59,6 +62,10 @@ static struct {
 
 /* next due time per poll group, in ms since boot; mvhr_refresh() zeroes them from other tasks */
 static volatile int64_t s_due_status, s_due_clock, s_due_counters, s_due_settings, s_due_version, s_due_fire;
+
+/* After a filter reset the unit clears the alarm at once but keeps reporting the old saturation until it next
+   works the % out (up to a minute later). Until then show 0 % and re-read every few seconds. 0 = not waiting. */
+static int64_t s_filter_hold_until;
 
 static int64_t now_ms(void)
 {
@@ -208,6 +215,13 @@ static void run_command(const mvhr_cmd_t *c, uint32_t *changed)
         acked += ok;
     }
     ESP_LOGI(TAG, "write cmd %02x: %d/%d acknowledged", c->cmd, acked, WRITE_REPEATS);
+    if (c->cmd == MVHR_CMD_FILTER_RESET && acked) {
+        s_filter_hold_until = now_ms() + FILTER_HOLD_MAX;
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_state.filter_pct = 0;
+        xSemaphoreGive(s_lock);
+        *changed |= MVHR_G_COUNTERS;
+    }
     if (c->refresh) {
         mvhr_refresh(c->refresh);
     }
@@ -219,6 +233,27 @@ static void poll_group(uint8_t cmd, const uint8_t *data, uint8_t len, volatile i
     bool ok;
     *changed |= exchange(cmd, data, len, &ok);
     *due = now_ms() + period;
+}
+
+/* While waiting for the unit to show a filter reset: keep 0 % and re-read soon, until it reports 0 % or time is up */
+static void filter_hold(uint32_t *changed)
+{
+    if (!s_filter_hold_until) {
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool shown = s_state.filter_pct == 0;
+    bool waiting = !shown && now_ms() < s_filter_hold_until;
+    if (waiting) {
+        s_state.filter_pct = 0;
+    }
+    xSemaphoreGive(s_lock);
+    if (waiting) {
+        s_due_counters = now_ms() + PERIOD_FILTER_HOLD;
+    } else {
+        s_filter_hold_until = 0;
+        *changed |= MVHR_G_COUNTERS;
+    }
 }
 
 /* echo frames > 0 means our TX reaches the bus and RX hears it; rx bytes without echo points at the levels */
@@ -269,6 +304,7 @@ static void model_task(void *arg)
             poll_group(MVHR_CMD_CLOCK_READ, NULL, 0, &s_due_clock, PERIOD_CLOCK, &changed);
         } else if (s_state.online && t >= s_due_counters) {
             poll_group(MVHR_CMD_COUNTERS, NULL, 0, &s_due_counters, PERIOD_COUNTERS, &changed);
+            filter_hold(&changed);
         } else if (s_state.online && t >= s_due_settings) {
             bool ok;
             changed |= exchange(MVHR_CMD_BOOST_READ, NULL, 0, &ok);
@@ -449,6 +485,22 @@ esp_err_t mvhr_set_bypass_limits(int16_t upper_x10, int16_t lower_x10)
         f[1] = (uint8_t)((uint16_t)v[i] >> 8);
         f[2] = (uint8_t)((uint16_t)v[i] & 0xFF);
     }
+    return queue_patch(&c);
+}
+
+esp_err_t mvhr_set_filter_interval(uint16_t hours)
+{
+    ESP_RETURN_ON_FALSE(hours >= MVHR_FILTER_INTERVAL_MIN_H && hours <= MVHR_FILTER_INTERVAL_MAX_H,
+                        ESP_ERR_INVALID_ARG, TAG, "filter interval 720..8760 h");
+    mvhr_state_t st;
+    mvhr_get_state(&st);
+    ESP_RETURN_ON_FALSE(st.bypass_limits_known && st.cfg_len >= CFG_LEN, ESP_ERR_INVALID_STATE, TAG,
+                        "unit config layout unknown");
+    mvhr_cmd_t c = {.cmd = MVHR_CMD_CONFIG_WRITE, .cfg_patch = true, .what = "filter interval"};
+    c.data[0] = 1;
+    c.data[1] = CFG_FILTER_AT;
+    c.data[2] = hours >> 8;
+    c.data[3] = hours & 0xFF;
     return queue_patch(&c);
 }
 

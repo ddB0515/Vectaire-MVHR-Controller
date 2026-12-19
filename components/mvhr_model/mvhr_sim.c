@@ -59,6 +59,7 @@ static void default_config(uint8_t *b)
     put16(&b[32], 6 * 60);                      /* .. 06:00, enabled */
     b[36] = 1;
     b[38] = 70;                                 /* humidity threshold */
+    put16(&b[39], 4320);                        /* filter interval, h (as on the real unit) */
     put16(&b[41], 50);                          /* heater threshold 5.0 C */
     b[45] = 30;                                 /* purge off-delay, min */
     put16(&b[47], 500);                         /* holiday reduction 50.0 % */

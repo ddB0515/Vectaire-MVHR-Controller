@@ -64,7 +64,7 @@ ICONS = {
 SIZES = [
     ('wifi', 18), ('wifi_off', 18), ('settings', 22), ('droplet', 14), ('droplet', 16), ('thermo', 16), ('fan', 26), ('exchange', 24), ('flow_hr', 28), ('flow_bypass', 28), ('flow_off', 28), ('ha_house', 18), ('ha_glyph', 18),
     ('holiday', 28), ('moon', 28), ('droplet', 28), ('hourglass', 28), ('exchange', 28), ('clock', 28),
-    ('filter', 28), ('device', 28),
+    ('filter', 28), ('filter', 18), ('device', 28),
     ('tool', 32), ('alert', 32), ('failure', 32), ('alert', 16), ('bell', 64),
     ('flame', 24), ('wind', 24), ('holiday', 24), ('home', 24), ('home', 18), ('home', 20), ('sun', 20),
     ('wifi', 20), ('moon', 20), ('screen_off', 20), ('info', 20), ('clock', 20), ('hourglass', 20),

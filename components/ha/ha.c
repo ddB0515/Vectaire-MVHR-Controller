@@ -65,6 +65,9 @@ static const entity_t s_entities[] = {
      .category = "config", .min = 0, .max = 90, .step = 1},
     {.kind = E_SENSOR, .obj = "filter", .name = "Filter saturation", .unit = "%", .icon = "mdi:air-filter",
      .state_class = SC_MEASUREMENT},
+    /* installer config bytes 39-40 (hours): the filter reaches 100 % this long after a reset */
+    {.kind = E_NUMBER, .obj = "filter_days", .name = "Filter interval", .unit = "d", .icon = "mdi:calendar-sync",
+     .category = "config", .min = MVHR_FILTER_INTERVAL_MIN_H / 24, .max = MVHR_FILTER_INTERVAL_MAX_H / 24, .step = 1},
     {.kind = E_BUTTON, .obj = "reset_filter", .name = "Reset filter counter", .icon = "mdi:restore",
      .category = "config"},
     {.kind = E_SENSOR, .obj = "function", .name = "Function", .icon = "mdi:fan-auto"},
@@ -74,6 +77,9 @@ static const entity_t s_entities[] = {
     {.kind = E_BINARY, .obj = "problem", .name = "Problem", .device_class = "problem"},
     {.kind = E_BINARY, .obj = "fire", .name = "Fire alarm", .device_class = "safety"},
     {.kind = E_BINARY, .obj = "frost", .name = "Frost protection", .device_class = "cold"},
+    /* the unit's clean-or-replace-filters alarm on its own, for automations (on until the filter counter is reset) */
+    {.kind = E_BINARY, .obj = "filter_due", .name = "Filter needs cleaning or replacing", .device_class = "problem",
+     .icon = "mdi:air-filter"},
     /* installer settings: auto bypass when indoor is above the upper and outdoor above the lower limit.
        Each change rewrites the unit's stored config block, so not for automations that change them often. */
     {.kind = E_NUMBER, .obj = "bypass_upper", .name = "Bypass upper limit (indoor)", .device_class = "temperature",
@@ -245,9 +251,11 @@ static void publish_state(void)
     if (st.bypass_limits_known) {
         cJSON_AddNumberToObject(o, "bypass_upper", st.bypass_upper_x10 / 10.0);
         cJSON_AddNumberToObject(o, "bypass_lower", st.bypass_lower_x10 / 10.0);
+        cJSON_AddNumberToObject(o, "filter_days", (st.filter_interval_h + 12) / 24);
     } else {
         cJSON_AddNullToObject(o, "bypass_upper");
         cJSON_AddNullToObject(o, "bypass_lower");
+        cJSON_AddNullToObject(o, "filter_days");
     }
     if (st.valid & MVHR_G_SETTINGS) {
         cJSON_AddNumberToObject(o, "rh_set", st.humidity_setpoint);
@@ -268,6 +276,7 @@ static void publish_state(void)
     cJSON_AddStringToObject(o, "problem", on_off(st.alarms & ~MVHR_ALARM_FIRE));
     cJSON_AddStringToObject(o, "fire", on_off(st.alarms & MVHR_ALARM_FIRE));
     cJSON_AddStringToObject(o, "frost", on_off(st.frost));
+    cJSON_AddStringToObject(o, "filter_due", on_off(st.alarms & MVHR_ALARM_CLEAN_FILTERS));
     net_status_t n;
     net_get_status(&n);
     cJSON_AddNumberToObject(o, "rssi", n.rssi);
@@ -310,6 +319,17 @@ static void handle_command(const char *obj, const char *val)
         } else {
             err = mvhr_set_bypass_limits(upper ? (int16_t)v : st.bypass_upper_x10,
                                          upper ? st.bypass_lower_x10 : (int16_t)v);
+        }
+    } else if (!strcmp(obj, "filter_days")) {
+        int days = atoi(val);
+        if (!st.bypass_limits_known) {
+            err = ESP_ERR_INVALID_STATE;
+        } else if (days * 24 < MVHR_FILTER_INTERVAL_MIN_H || days * 24 > MVHR_FILTER_INTERVAL_MAX_H) {
+            err = ESP_ERR_INVALID_ARG;
+        } else if ((st.filter_interval_h + 12) / 24 == days) {
+            err = ESP_OK;   /* unchanged: don't rewrite the unit's config for nothing */
+        } else {
+            err = mvhr_set_filter_interval((uint16_t)(days * 24));
         }
     } else if (!strcmp(obj, "reset_filter") && !strcmp(val, "PRESS")) {
         err = mvhr_reset_filter();
@@ -418,6 +438,7 @@ typedef struct {
     uint8_t online, fan_speed, status, bypass_auto_state, holiday, frost, night_enabled, humidity_setpoint, filter_pct;
     int8_t bypass_override;
     int16_t bypass_upper_x10, bypass_lower_x10;
+    uint16_t filter_interval_h;
 } discrete_t;
 
 static discrete_t discrete(const mvhr_state_t *st)
@@ -441,6 +462,7 @@ static discrete_t discrete(const mvhr_state_t *st)
     d.bypass_override = st->bypass_override;
     d.bypass_upper_x10 = st->bypass_limits_known ? st->bypass_upper_x10 : 0;
     d.bypass_lower_x10 = st->bypass_limits_known ? st->bypass_lower_x10 : 0;
+    d.filter_interval_h = st->bypass_limits_known ? st->filter_interval_h : 0;
     return d;
 }
 
