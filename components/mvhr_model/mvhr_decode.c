@@ -219,7 +219,7 @@ const char *mvhr_alarm_text(uint16_t alarms)
         {MVHR_ALARM_RTC, "Real-time clock defective"},
         {MVHR_ALARM_CLOCK_BATTERY, "Clock battery is low"},
         {MVHR_ALARM_CLOCK_INACCURATE, "Clock needs setting"},
-        {MVHR_ALARM_CLEAN_FILTERS, "Clean the filters"},
+        {MVHR_ALARM_CLEAN_FILTERS, "Clean or replace the filters"},
     };
     for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
         if (alarms & texts[i].bit) {

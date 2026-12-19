@@ -77,8 +77,8 @@ static const entity_t s_entities[] = {
     {.kind = E_BINARY, .obj = "problem", .name = "Problem", .device_class = "problem"},
     {.kind = E_BINARY, .obj = "fire", .name = "Fire alarm", .device_class = "safety"},
     {.kind = E_BINARY, .obj = "frost", .name = "Frost protection", .device_class = "cold"},
-    /* the unit's clean-filters alarm on its own, for automations (on until the filter counter is reset) */
-    {.kind = E_BINARY, .obj = "filter_due", .name = "Filter needs cleaning", .device_class = "problem",
+    /* the unit's clean-or-replace-filters alarm on its own, for automations (on until the filter counter is reset) */
+    {.kind = E_BINARY, .obj = "filter_due", .name = "Filter needs cleaning or replacing", .device_class = "problem",
      .icon = "mdi:air-filter"},
     /* installer settings: auto bypass when indoor is above the upper and outdoor above the lower limit.
        Each change rewrites the unit's stored config block, so not for automations that change them often. */

@@ -210,8 +210,8 @@ doesn't resolve `.local` names.
 - fan speed (1–3), with − and + buttons, and the bypass button,
 - the time and date,
 - a Wi-Fi icon (only while connected) and the Home Assistant logo (only while connected),
-- an alarm banner when there is an alarm (tap it for details); while the unit asks for the filters to be cleaned, also
-  an orange filter icon in the top bar until the filter counter is reset.
+- an alarm banner when there is an alarm (tap it for details); while the unit asks for the filters to be cleaned or replaced,
+  also an orange filter icon in the top bar until the filter counter is reset.
 
 **Menu**:
 
@@ -284,7 +284,7 @@ You need an MQTT broker (for example the Mosquitto add-on) and the MQTT integrat
 |---|---|
 | Sensors | Indoor/outdoor temperature, indoor humidity, intake/exhaust fan (%), mode (heat recovery / bypass / intake motor off), boost (off / delay / on / overrun), filter saturation, function, alarm, hours of service, power outages, Wi-Fi signal |
 | Controls | Fan speed (1/2/3), bypass, holiday mode, night mode, humidity setpoint, boost delay, overrun, bypass upper/lower limit (see [Bypass limits](#bypass-limits)), filter interval in days (see [Filter interval](#filter-interval)) |
-| Binary sensors | Problem (any alarm except fire), Fire alarm, Frost protection, **Filter needs cleaning** (the unit's clean-filters alarm, on until the filter counter is reset: use it to trigger a reminder automation) |
+| Binary sensors | Problem (any alarm except fire), Fire alarm, Frost protection, **Filter needs cleaning or replacing** (the unit's "Clean or replace the filters" alarm, on until the filter counter is reset: use it to trigger a reminder automation) |
 | Button | Reset filter counter |
 
 The **outdoor temperature** sent to Home Assistant includes the **outdoor temperature offset** (Menu › Device, or the
@@ -405,10 +405,10 @@ The limits are compared with the unit's own outdoor reading, without the
 
 ## Filter interval
 
-The unit asks for the filters to be cleaned when **filter saturation** reaches 100 %. It works the % out from the time
-since the last filter reset divided by the **filter interval**, an installer setting stored in the unit (bytes 39–40 of
-the 49-byte settings block, in hours). The original panel has no screen for it, so it stays at whatever the unit was
-commissioned with; on the unit this was found on it was 4320 h, **180 days**.
+The unit asks for the filters to be cleaned or replaced when **filter saturation** reaches 100 %. It works the % out
+from the time since the last filter reset divided by the **filter interval**, an installer setting stored in the unit
+(bytes 39–40 of the 49-byte settings block, in hours). The original panel has no screen for it, so it stays at
+whatever the unit was commissioned with; on the unit this was found on it was 4320 h, **180 days**.
 
 **How it was confirmed** (main-unit firmware 1.3, December 2026): the 4320 matched how fast the % rose (about 3.9 %
 a week). After a filter reset the interval was set to 48 h for a short test: the % jumped straight from 0 to 2 %
@@ -477,7 +477,7 @@ MQTT settings are kept in both cases.
 | Setup hotspot open | blue | blinks once a second |
 | Unit not responding | red | double flash every 2 s |
 | Connecting to Wi-Fi | yellow | short flash every 2 s |
-| Other alarm (e.g. clean filters) | orange | on, short gap every 2 s |
+| Other alarm (e.g. clean or replace the filters) | orange | on, short gap every 2 s |
 | All fine | green | on |
 
 ## Troubleshooting

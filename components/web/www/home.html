@@ -382,7 +382,7 @@ document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
   else{body={night:{start:toMin($('nstart').value),end:toMin($('nend').value)}};what='Night times';ids=['nstart','nend'];}
   if(await send(body,what))ids.forEach(i=>delete dirty[i]);
 });
-$('resetfilter').onclick=()=>{if(confirm('Reset the filter saturation counter to 0 %? Do this after cleaning the filters.'))send({reset_filter:true},'Filter reset');};
+$('resetfilter').onclick=()=>{if(confirm('Reset the filter saturation counter to 0 %? Do this after cleaning or replacing the filters.'))send({reset_filter:true},'Filter reset');};
 $('setclock').onclick=()=>{const t=new Date();send({clock:{h:t.getHours(),mi:t.getMinutes(),d:t.getDate(),mo:t.getMonth()+1,y:t.getFullYear()}},'Clock');};
 for(const b of $('ntpmode').children)b.onclick=()=>send({ntp:{on:b.dataset.v==='true'}},'Network time');
 $('zone').onchange=()=>{if($('zone').value!=='custom')send({ntp:{zone:+$('zone').value}},'Time zone');};

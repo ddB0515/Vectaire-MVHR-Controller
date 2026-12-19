@@ -634,7 +634,7 @@ static void do_reset_filter(void)
 
 static void reset_cb(lv_event_t *e)
 {
-    ui_confirm("Reset filter", "Reset the filter saturation counter to 0 %?\nDo this after cleaning the filters.",
+    ui_confirm("Reset filter", "Reset the filter saturation counter to 0 %?\nDo this after cleaning or replacing the filters.",
                "Reset", do_reset_filter, ui_show_counters);
 }
 
