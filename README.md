@@ -426,6 +426,10 @@ takes effect immediately and rescales the current %, in both directions; nothing
 Setting the same value again writes nothing. As with the other installer settings, don't change it from an automation
 that runs often.
 
+When the filter counter is reset (screen, web page or the Home Assistant button), the alarm clears at once and the
+controller shows 0 % straight away. The unit itself keeps reporting the old % for up to a minute, until it next works
+it out, so the controller re-reads the counters every few seconds until the unit agrees.
+
 ## Not built yet
 
 - **Daylight saving without a network:** the controller does not change the clock by itself on the changeover dates.
