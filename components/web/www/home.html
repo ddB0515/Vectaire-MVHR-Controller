@@ -159,6 +159,10 @@ ul.nets li.sel{background:var(--bg)}
   <div class="kv"><span>Filter saturation</span><span id="filter">-</span></div>
   <div class="bar"><i id="filterbar" style="width:0"></i></div>
   <button class="ghost" id="resetfilter">Reset filter counter</button>
+  <div id="filtbox" class="hidden" style="margin-top:10px">
+    <div class="row"><div><label for="filtdays">Filter interval (30–365 days)</label><input id="filtdays" type="number" min="30" max="365" step="1"></div><button data-save="filtdays">Save</button></div>
+    <p class="meta">How long after a filter reset the saturation reaches 100 % and the unit asks for the filters to be cleaned. The unit works the % out from the time since the last reset, so a change shows at once. The unit stores it (factory setting: 180 days); the original panel has no screen for it.</p>
+  </div>
   <div style="margin-top:10px">
     <div class="kv"><span>Hours of service</span><span id="hours">-</span></div>
     <div class="kv"><span>Power outages</span><span id="outages">-</span></div>
@@ -248,7 +252,7 @@ function fillP(id,val){const e=$(id);if(val==null||dirty[id]||document.activeEle
 function locked(){return !pw;}
 function applyLock(){
   const on=!locked()&&S&&S.online;
-  document.querySelectorAll('.seg button,[data-save],#resetfilter,#setclock,#outoff,#zone,#ntpnow,#rhset,#bdelay,#overrun,#nstart,#nend,.fs input,#byup,#bylo').forEach(e=>e.disabled=!on);
+  document.querySelectorAll('.seg button,[data-save],#resetfilter,#setclock,#outoff,#zone,#ntpnow,#rhset,#bdelay,#overrun,#nstart,#nend,.fs input,#byup,#bylo,#filtdays').forEach(e=>e.disabled=!on);
   $('wifiopen').disabled=locked();if(locked())$('wifibox').classList.add('hidden');
   $('pwopen').disabled=locked();if(locked())$('pwbox').classList.add('hidden');
   $('lockform').classList.toggle('hidden',!locked());
@@ -300,6 +304,8 @@ function render(s){
   }
   $('nightbox').classList.toggle('hidden',!s.night);
   if(s.night){setSeg('night',s.night.on);fill('nstart',hm(s.night.start));fill('nend',hm(s.night.end));}
+  $('filtbox').classList.toggle('hidden',s.filter_interval_h==null);
+  if(s.filter_interval_h!=null)fill('filtdays',Math.round(s.filter_interval_h/24));
   $('filter').textContent=s.filter!=null?s.filter+' %':'-';$('filterbar').style.width=(s.filter||0)+'%';
   $('hours').textContent=s.hours!=null?s.hours.toLocaleString()+' h':'-';$('outages').textContent=s.outages??'-';
   const c=s.clock;$('clock').textContent=c?`${hm(c.h*60+c.mi)}  ${String(c.d).padStart(2,'0')}/${String(c.mo).padStart(2,'0')}/${c.y}`:'-';
@@ -339,7 +345,7 @@ for(const b of $('bypass').children)b.onclick=()=>send({bypass:b.dataset.v},'Byp
 for(const b of $('holiday').children)b.onclick=()=>send({holiday:b.dataset.v==='true'},'Holiday mode');
 for(const b of $('outcorr').children)b.onclick=()=>send({out_corr:b.dataset.v==='true'},'Auto outdoor temp correction');
 for(const b of $('night').children)b.onclick=()=>send({night:{on:b.dataset.v==='true'}},'Night mode');
-for(const id of ['outoff','rhset','bdelay','overrun','nstart','nend','byup','bylo'])$(id).oninput=()=>dirty[id]=true;
+for(const id of ['outoff','rhset','bdelay','overrun','nstart','nend','byup','bylo','filtdays'])$(id).oninput=()=>dirty[id]=true;
 const FANIDS=['fi1','fi2','fi3','fo1','fo2','fo3'];
 const numOf=e=>parseFloat(String(e.value).replace(',','.'));
 for(const id of FANIDS){const e=$(id);
@@ -363,6 +369,13 @@ document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
     if(!confirm('Change fan speed balance\n\nYou are changing the fan speed balance. This changes the unit\'s installer settings, and the unit\'s air flow will change.\n\nWrite down the original settings first so you can put them back:\nIntake '+f(S.fans.in)+' %\nExhaust '+f(S.fans.out)+' %\n(speeds 1 / 2 / 3)\n\n'+ch.join('\n')+'\n\nApply?'))return;
     body={fans:{in:v.slice(0,3).map((x,i)=>Math.abs(x-was[i])>=0.05?x:null),out:v.slice(3).map((x,i)=>Math.abs(x-was[i+3])>=0.05?x:null)}};what='Fan speeds';ids=FANIDS;
   }
+  else if(k==='filtdays'){
+    const v=parseInt($('filtdays').value,10),was=Math.round(S.filter_interval_h/24);
+    if(!(v>=30&&v<=365)){toast('Filter interval must be 30 to 365 days');return;}
+    if(v===was){toast('No change');delete dirty.filtdays;return;}
+    if(!confirm('Change the filter interval from '+was+' to '+v+' days?\n\nThe unit stores it. The filter % changes at once to match.'))return;
+    body={filter_interval_h:v*24};what='Filter interval';ids=['filtdays'];
+  }
   else if(k==='bylim'){
     const up=numOf($('byup')),lo=numOf($('bylo')),L=S.bypass_limits;
     if(!(up>=10&&up<=40&&lo>=10&&lo<=40)){toast('Bypass limits must be between 10.0 and 40.0 °C');return;}
@@ -375,7 +388,7 @@ document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
   else{body={night:{start:toMin($('nstart').value),end:toMin($('nend').value)}};what='Night times';ids=['nstart','nend'];}
   if(await send(body,what))ids.forEach(i=>delete dirty[i]);
 });
-$('resetfilter').onclick=()=>{if(confirm('Reset the filter saturation counter to 0 %? Do this after cleaning the filters.'))send({reset_filter:true},'Filter reset');};
+$('resetfilter').onclick=()=>{if(confirm('Reset the filter saturation counter to 0 %? Do this after cleaning or replacing the filters.'))send({reset_filter:true},'Filter reset');};
 $('setclock').onclick=()=>{const t=new Date();send({clock:{h:t.getHours(),mi:t.getMinutes(),d:t.getDate(),mo:t.getMonth()+1,y:t.getFullYear()}},'Clock');};
 for(const b of $('ntpmode').children)b.onclick=()=>send({ntp:{on:b.dataset.v==='true'}},'Network time');
 $('zone').onchange=()=>{if($('zone').value!=='custom')send({ntp:{zone:+$('zone').value}},'Time zone');};

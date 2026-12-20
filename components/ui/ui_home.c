@@ -11,6 +11,7 @@
 #define BODY_H          118
 #define FAN_PENDING_MS  4000    /* show the requested speed until the unit reports it */
 
+static lv_obj_t *s_filter_icon;   /* header: the unit asks for the filters to be cleaned */
 static lv_obj_t *s_time, *s_date, *s_wifi, *s_ha, *s_ha_glyph, *s_banner, *s_banner_icon, *s_banner_text, *s_body;
 static lv_obj_t *s_rh_in, *s_airflow, *s_airflow_icon, *s_fan_in, *s_fan_out, *s_fan_in_box, *s_fan_out_box, *s_chip, *s_chip_text, *s_speed, *s_pips[3], *s_minus, *s_plus, *s_bypass, *s_bypass_text;
 static ui_temp_t s_t_in, s_t_out;
@@ -85,6 +86,8 @@ static void home_refresh(const mvhr_state_t *st)
     bool ha_up = ha_state() == HA_CONNECTED;
     lv_obj_set_flag(s_ha, LV_OBJ_FLAG_HIDDEN, !ha_up);
     lv_obj_set_flag(s_ha_glyph, LV_OBJ_FLAG_HIDDEN, !ha_up);
+    /* stays until the filter counter is reset, also after the alarm notice was hidden */
+    lv_obj_set_flag(s_filter_icon, LV_OBJ_FLAG_HIDDEN, !(st->online && (st->alarms & MVHR_ALARM_CLEAN_FILTERS)));
 
     /* banner: unit offline, else the most important alarm */
     const ui_alarm_info_t *a = st->online ? ui_alarm_top(st->alarms) : NULL;
@@ -207,6 +210,9 @@ void ui_show_home(void)
     lv_obj_set_pos(s_ha, SCR_W - 44 - 8 - 18 - 8 - 18, 9);
     s_ha_glyph = ui_icon(scr, &ic_ha_glyph_18, lv_color_hex(0xf2f4f9));
     lv_obj_set_pos(s_ha_glyph, SCR_W - 44 - 8 - 18 - 8 - 18, 9);
+    s_filter_icon = ui_icon(scr, &ic_filter_18, COL_WARN);
+    lv_obj_set_pos(s_filter_icon, SCR_W - 44 - 8 - 18 - 8 - 18 - 8 - 18, 9);
+    lv_obj_add_flag(s_filter_icon, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *gear = lv_button_create(scr);
     ui_style_button(gear, true);
     lv_obj_set_style_radius(gear, 0, 0);

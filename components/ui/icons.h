@@ -22,6 +22,7 @@ extern const lv_image_dsc_t ic_hourglass_28;
 extern const lv_image_dsc_t ic_exchange_28;
 extern const lv_image_dsc_t ic_clock_28;
 extern const lv_image_dsc_t ic_filter_28;
+extern const lv_image_dsc_t ic_filter_18;
 extern const lv_image_dsc_t ic_device_28;
 extern const lv_image_dsc_t ic_tool_32;
 extern const lv_image_dsc_t ic_alert_32;

@@ -108,6 +108,7 @@ int main(void)
     CHECK(st.fw_major == 1 && st.fw_minor == 3 && st.night_known && !st.night_enabled);
     CHECK(st.night_start_min == 22 * 60 && st.night_end_min == 6 * 60);
     CHECK(st.bypass_limits_known && st.bypass_upper_x10 == 240 && st.bypass_lower_x10 == 120);
+    CHECK(st.filter_interval_h == 4320);                                  /* bytes 39-40: 180 days */
     /* an unknown layout leaves the limits unknown */
     static const uint8_t other[] = {0x20, 0x01, 0x02};
     mvhr_decode_reply(&st, 0x0F, other, sizeof(other));

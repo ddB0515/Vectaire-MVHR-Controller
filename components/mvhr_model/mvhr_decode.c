@@ -57,6 +57,7 @@ static uint32_t decode_config(mvhr_state_t *st, const uint8_t *d, uint8_t len)
     if (st->bypass_limits_known) {
         st->bypass_upper_x10 = (int16_t)be16(&d[26]);
         st->bypass_lower_x10 = (int16_t)be16(&d[28]);
+        st->filter_interval_h = len >= 41 ? be16(&d[39]) : 0;
     }
     return MVHR_G_VERSION;
 }
@@ -218,7 +219,7 @@ const char *mvhr_alarm_text(uint16_t alarms)
         {MVHR_ALARM_RTC, "Real-time clock defective"},
         {MVHR_ALARM_CLOCK_BATTERY, "Clock battery is low"},
         {MVHR_ALARM_CLOCK_INACCURATE, "Clock needs setting"},
-        {MVHR_ALARM_CLEAN_FILTERS, "Clean the filters"},
+        {MVHR_ALARM_CLEAN_FILTERS, "Clean or replace the filters"},
     };
     for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
         if (alarms & texts[i].bit) {

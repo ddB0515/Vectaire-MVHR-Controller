@@ -18,8 +18,8 @@ static const ui_alarm_info_t s_alarms[] = {
      "The clock battery in the unit has to be replaced.", NULL, NULL},
     {MVHR_ALARM_CLOCK_INACCURATE, ALARM_MAINT, "Maintenance notice", "Clock needs setting",
      "The unit's date and time are inaccurate. Please set the clock.", "Set clock", ui_show_clock},
-    {MVHR_ALARM_CLEAN_FILTERS, ALARM_MAINT, "Maintenance notice", "Clean the filters",
-     "Filter saturation has reached its limit. After cleaning, reset the counter in Menu > Filter.", "Go to Filter",
+    {MVHR_ALARM_CLEAN_FILTERS, ALARM_MAINT, "Maintenance notice", "Clean or replace the filters",
+     "Filter saturation has reached its limit. After cleaning or replacing them, reset the counter in Menu > Filter.", "Go to Filter",
      ui_show_counters},
 };
 

@@ -16,7 +16,7 @@
 (function(){
 const F=['Normal','Boost starting','Switch boost','Overrun','Boost','Humidity boost','CO2 boost','Timed boost','Purge','Purge ending','Night mode','Holiday','Frost protection'];
 const BOOST={'Boost starting':'Delay','Switch boost':'On','Overrun':'Overrun','Boost':'On','Humidity boost':'On','CO2 boost':'On','Timed boost':'On','Purge':'On','Purge ending':'Overrun'};
-const AL=[['None',0],['Clean the filters',128],['Fire alarm',1],['Condensate drain pan full',2],['Intake fan fault (MTR-1)',256],['Exhaust fan fault (MTR-1)',2048],['Temperature probe fault (NTC1)',4],['Clock needs setting',32]];
+const AL=[['None',0],['Clean or replace the filters',128],['Fire alarm',1],['Condensate drain pan full',2],['Intake fan fault (MTR-1)',256],['Exhaust fan fault (MTR-1)',2048],['Temperature probe fault (NTC1)',4],['Clock needs setting',32]];
 // [key, label, type, options | min, max, step]
 const FIELDS=[
  ['online','Unit online','check'],
