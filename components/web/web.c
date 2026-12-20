@@ -84,10 +84,12 @@ static esp_err_t state_get(httpd_req_t *req)
     cJSON_AddBoolToObject(o, "online", st.online);
     cJSON_AddBoolToObject(o, "simulated", mvhr_is_simulated());
     cJSON_AddNumberToObject(o, "out_offset", st.outdoor_offset_x10 / 10.0);     /* outdoor temperature offset, C */
+    cJSON_AddBoolToObject(o, "out_corr", st.outdoor_correction);    /* page and screen show t_out_corr */
     if (st.valid & MVHR_G_STATUS) {
         cJSON_AddNumberToObject(o, "t_in", st.temp_extract_x10 / 10.0);
         cJSON_AddNumberToObject(o, "t_out", st.temp_supply_x10 / 10.0);            /* with the offset */
         cJSON_AddNumberToObject(o, "t_out_raw", st.temp_supply_raw_x10 / 10.0);    /* as the unit reports it */
+        cJSON_AddNumberToObject(o, "t_out_corr", st.temp_outdoor_corrected_x10 / 10.0);   /* duct-corrected + offset */
         if (st.humidity_x10 <= MVHR_RH_VALID_MAX_X10) {
             cJSON_AddNumberToObject(o, "rh", st.humidity_x10 / 10.0);
         }
@@ -305,6 +307,14 @@ static esp_err_t set_post(httpd_req_t *req)
             err |= settings_save(&s);
             err |= mvhr_set_outdoor_offset((int16_t)r);
         }
+        n++;
+    }
+    if (cJSON_IsBool(j = cJSON_GetObjectItemCaseSensitive(root, "out_corr"))) {
+        /* outdoor correction on/off: saved and applied at once */
+        settings_t s = *settings_get();
+        s.outdoor_correction = cJSON_IsTrue(j);
+        err |= settings_save(&s);
+        mvhr_set_outdoor_correction(s.outdoor_correction);
         n++;
     }
     if (cJSON_IsObject(j = cJSON_GetObjectItemCaseSensitive(root, "ntp"))) {

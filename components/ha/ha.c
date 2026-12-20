@@ -46,6 +46,9 @@ static const entity_t s_entities[] = {
      .state_class = SC_MEASUREMENT},
     {.kind = E_SENSOR, .obj = "t_out", .name = "Outdoor temperature", .device_class = "temperature", .unit = DEG_C,
      .state_class = SC_MEASUREMENT},
+    /* the unit's outdoor reading corrected for duct heat (see mvhr_outdoor_correct_x10), always sent */
+    {.kind = E_SENSOR, .obj = "t_out_corr", .name = "Outdoor temperature corrected", .device_class = "temperature",
+     .unit = DEG_C, .state_class = SC_MEASUREMENT},
     {.kind = E_SENSOR, .obj = "humidity", .name = "Indoor humidity", .device_class = "humidity", .unit = "%",
      .state_class = SC_MEASUREMENT},
     {.kind = E_SENSOR, .obj = "fan_intake", .name = "Intake fan speed", .unit = "%", .icon = "mdi:fan",
@@ -57,6 +60,9 @@ static const entity_t s_entities[] = {
      .options = "Auto|Heat recovery|Bypass"},
     {.kind = E_SWITCH, .obj = "holiday", .name = "Holiday mode", .icon = "mdi:beach"},
     {.kind = E_SWITCH, .obj = "night", .name = "Night mode", .icon = "mdi:weather-night", .category = "config"},
+    /* which outdoor value the controller's screen and web page show; both sensors above are sent either way */
+    {.kind = E_SWITCH, .obj = "out_corr", .name = "Auto outdoor temp correction (display only)", .icon = "mdi:thermometer-check",
+     .category = "config"},
     {.kind = E_NUMBER, .obj = "rh_set", .name = "Humidity setpoint", .unit = "%", .icon = "mdi:water-percent",
      .category = "config", .min = 35, .max = 99, .step = 1},
     {.kind = E_NUMBER, .obj = "boost_delay", .name = "Boost delay", .unit = "s", .icon = "mdi:timer-sand",
@@ -229,6 +235,8 @@ static void publish_state(void)
     cJSON *o = cJSON_CreateObject();
     cJSON_AddNumberToObject(o, "t_in", st.temp_extract_x10 / 10.0);
     cJSON_AddNumberToObject(o, "t_out", st.temp_supply_x10 / 10.0);
+    cJSON_AddNumberToObject(o, "t_out_corr", st.temp_outdoor_corrected_x10 / 10.0);
+    cJSON_AddStringToObject(o, "out_corr", on_off(st.outdoor_correction));
     /* the reading as the unit reports it, also below 35 % where the panel only shows "low" */
     if (st.humidity_x10 <= MVHR_RH_VALID_MAX_X10) {
         cJSON_AddNumberToObject(o, "humidity", st.humidity_x10 / 10.0);
@@ -320,6 +328,11 @@ static void handle_command(const char *obj, const char *val)
             err = mvhr_set_bypass_limits(upper ? (int16_t)v : st.bypass_upper_x10,
                                          upper ? st.bypass_lower_x10 : (int16_t)v);
         }
+    } else if (!strcmp(obj, "out_corr")) {
+        settings_t s = *settings_get();
+        s.outdoor_correction = on;
+        err = settings_save(&s);
+        mvhr_set_outdoor_correction(on);
     } else if (!strcmp(obj, "filter_days")) {
         int days = atoi(val);
         if (!st.bypass_limits_known) {
@@ -435,7 +448,8 @@ static void on_unit_change(uint32_t changed, void *arg)
    go out every mqtt_interval_s. */
 typedef struct {
     uint16_t alarms, boost_delay_s, overrun_s, night_start_min, night_end_min;
-    uint8_t online, fan_speed, status, bypass_auto_state, holiday, frost, night_enabled, humidity_setpoint, filter_pct;
+    uint8_t online, fan_speed, status, bypass_auto_state, holiday, frost, night_enabled, humidity_setpoint, filter_pct,
+        outdoor_correction;
     int8_t bypass_override;
     int16_t bypass_upper_x10, bypass_lower_x10;
     uint16_t filter_interval_h;
@@ -459,6 +473,7 @@ static discrete_t discrete(const mvhr_state_t *st)
     d.night_enabled = st->night_enabled;
     d.humidity_setpoint = st->humidity_setpoint;
     d.filter_pct = st->filter_pct;
+    d.outdoor_correction = st->outdoor_correction;
     d.bypass_override = st->bypass_override;
     d.bypass_upper_x10 = st->bypass_limits_known ? st->bypass_upper_x10 : 0;
     d.bypass_lower_x10 = st->bypass_limits_known ? st->bypass_lower_x10 : 0;

@@ -65,6 +65,7 @@ void app_main(void)
     ESP_ERROR_CHECK(mvhr_start(simulated));
     autoclock_start();
     mvhr_set_outdoor_offset(settings_get()->outdoor_offset_x10);
+    mvhr_set_outdoor_correction(settings_get()->outdoor_correction);
     ESP_ERROR_CHECK(net_start());
     if (ha_start() != ESP_OK) {
         ESP_LOGE(TAG, "Home Assistant (MQTT) failed to start");

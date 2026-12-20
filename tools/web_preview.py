@@ -38,7 +38,7 @@ DEFAULT = {
     'alarms': 0, 'alarm': 'None', 'fire_reply': 0,
     'rh_set': 65, 'boost_delay': 60, 'overrun_min': 20,
     'unit_fw': '1.23',
-    'out_offset': 0.0,
+    'out_offset': 0.0, 'out_corr': False,
     'ntp': {'on': False, 'tz': 0.0, 'rule': 4, 'text': 'Network time is off.'},
     'fans': {'in': [30.0, 50.0, 80.0], 'out': [28.5, 48.0, 78.0], 'stall': 20.0, 'holiday': 50.0},
     'night': {'on': True, 'start': 1320, 'end': 360},
@@ -66,6 +66,8 @@ def snapshot():
     nt['zone'] = next((i for i, z in enumerate(ZONES) if z[1] == round(nt['tz'] * 10) and z[2] == nt['rule']), -1)
     s['t_out_raw'] = s['t_out']
     s['t_out'] = round(s['t_out'] + s['out_offset'], 1)      # the controller adds the offset before showing it
+    # outdoor correction (mvhr_outdoor_correct_x10): (outdoor - 0.22 x indoor) / 0.78, plus the offset
+    s['t_out_corr'] = round((s['t_out_raw'] - 0.22 * s['t_in']) / 0.78 + s['out_offset'], 1)
     now = time.localtime()
     s['clock'] = {'h': now.tm_hour, 'mi': now.tm_min, 'd': now.tm_mday, 'mo': now.tm_mon, 'y': now.tm_year,
                   'f24': 1, 'datefmt': 1, 'region': 160, 'offset': 0x80}   # offset 0x80: top bit set, low bits 0
@@ -89,6 +91,8 @@ def apply_set(body):
     if isinstance(body.get('night'), dict):
         state['night'].update(body['night'])
         n += 1
+    if isinstance(body.get('out_corr'), bool):
+        state['out_corr'] = body['out_corr']
     if isinstance(body.get('out_offset'), (int, float)) and -10 <= body['out_offset'] <= 10:
         state['out_offset'] = round(float(body['out_offset']), 1)
         n += 1

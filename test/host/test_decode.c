@@ -114,6 +114,14 @@ int main(void)
     mvhr_decode_reply(&st, 0x0F, other, sizeof(other));
     CHECK(!st.bypass_limits_known);
 
+    /* outdoor correction (k = 22 %): readings from the real unit in December 2026 */
+    CHECK(mvhr_outdoor_correct_x10(123, 235) == 91);    /* 12.3 C with 23.5 C indoor -> 9.1 C (weather: 9.6) */
+    CHECK(mvhr_outdoor_correct_x10(122, 229) == 92);    /* the home screen preview's numbers */
+    CHECK(mvhr_outdoor_correct_x10(55, 233) == 5);      /* cold night: 5.5 C -> 0.5 C (weather: 0.1) */
+    CHECK(mvhr_outdoor_correct_x10(200, 200) == 200);   /* no indoor-outdoor gap: nothing to correct */
+    CHECK(mvhr_outdoor_correct_x10(-50, 200) == -121);  /* below zero rounds away from zero too */
+    CHECK(mvhr_outdoor_correct_x10(INT16_MAX, -400) == INT16_MAX);   /* clamped, no wrap */
+
     printf("%s (%d failures)\n", fails ? "FAILED" : "all decode tests passed", fails);
     return fails != 0;
 }

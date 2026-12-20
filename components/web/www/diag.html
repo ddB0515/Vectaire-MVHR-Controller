@@ -66,7 +66,8 @@ a{color:var(--accent)}
 
 <div class="card">
   <h2>System</h2>
-  <div class="kv"><span>Outdoor temperature (unit / offset / shown)</span><span id="otemp">-</span></div>
+  <div class="kv"><span>Outdoor temperature (unit / offset / with offset)</span><span id="otemp">-</span></div>
+  <div class="kv"><span>Outdoor corrected (auto outdoor temp correction)</span><span id="ocorr">-</span></div>
   <div class="kv"><span>Firmware</span><span id="fw">-</span></div>
   <div class="kv"><span>Hardware</span><span id="hw">-</span></div>
   <div class="kv"><span>Last restart</span><span id="reset">-</span></div>
@@ -134,6 +135,7 @@ async function poll(){
     set('ckd',k?(['MM/DD/YYYY','DD/MM/YYYY','YYYY/MM/DD'][k.datefmt]||'unknown')+` (raw ${k.datefmt})`:'-');
     set('ckr',k?k.region:'-');
     set('cko',k?`${hx(k.offset)} = ${k.offset.toString(2).padStart(8,'0')}  (top bit ${k.offset>>7}, low 7 bits ${k.offset&127})`:'-');
+    set('ocorr',s.t_out_corr==null?'-':`${s.t_out_corr.toFixed(1)} °C (${s.out_corr?'on: shown on the screen and here':'off'})`);
     set('otemp',s.t_out_raw==null?'-':`${s.t_out_raw.toFixed(1)} / ${(s.out_offset>=0?'+':'')+s.out_offset.toFixed(1)} / ${s.t_out.toFixed(1)} °C`);
     set('fw',d.fw||'-');set('hw',d.hw||'-');
     set('reset',REASONS[c.reset_reason]||c.reset_reason,c.reset_reason==='panic'||/wdt|brownout/.test(c.reset_reason)?'err':'');
